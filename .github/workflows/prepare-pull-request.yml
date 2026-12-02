@@ -1,0 +1,127 @@
+# frograms/web-workflows 의 Prepare Pull Request를 참고해 잡과 스텝을 이 파일에 별도 구현합니다.
+# 원본: .github/workflows/prepare-pull-request.yml
+#
+# 원본 워크플로가 바뀌면 이 파일의 잡·스텝도 맞춘다.
+
+name: Prepare Pull Request
+description: PR을 초기화합니다.
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  # PR의 리뷰어를 업데이트합니다.
+  assign-reviewers:
+    name: Assign Reviewers
+    runs-on: ubuntu-latest
+    steps:
+      # PR 이벤트인지 확인합니다.
+      - name: Check pull request
+        id: pull-request
+        run: |
+          set -euo pipefail
+
+          # pull_request 번호와 작성자를 읽습니다. 그 이벤트가 아니면 중단합니다.
+          number=$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")
+          author=$(jq -r '.pull_request.user.login // empty' "$GITHUB_EVENT_PATH")
+          if [[ -z "$number" || -z "$author" ]]; then
+            echo "PR 이벤트로만 해당 워크플로를 실행할 수 있습니다."
+            exit 1
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "author=$author" >> "$GITHUB_OUTPUT"
+
+      # PR에 리뷰어를 지정합니다.
+      - name: Request reviewers
+        env:
+          REVIEWERS: meta-watcha,garu-watcha,theo-watcha
+          REVIEWER_COUNT: 0
+          PULL_REQUEST_NUMBER: ${{ steps.pull-request.outputs.number }}
+          PULL_REQUEST_AUTHOR: ${{ steps.pull-request.outputs.author }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          number="$PULL_REQUEST_NUMBER"
+          author="$PULL_REQUEST_AUTHOR"
+
+          # REVIEWERS, REVIEWER_COUNT는 기본값을 참고해서 구성했다.
+          # 작성자와 이미 요청된 리뷰어는 후보에서 뺍니다.
+          IFS=',' read -r -a pool <<< "$REVIEWERS"
+          requested=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}/requested_reviewers" --jq '.users[].login')
+          candidates=()
+          for person in "${pool[@]}"; do
+            person="${person#"${person%%[![:space:]]*}"}"
+            person="${person%"${person##*[![:space:]]}"}"
+            if [[ -z "$person" || "$person" == "$author" ]]; then
+              continue
+            fi
+            if grep -qx "$person" <<< "$requested"; then
+              continue
+            fi
+            candidates+=("$person")
+          done
+
+          if [[ ${#candidates[@]} -eq 0 ]]; then
+            echo "지정할 리뷰어가 없습니다."
+            exit 0
+          fi
+
+          # 인원이 0이거나 후보보다 크면 남은 후보 전원입니다.
+          count="$REVIEWER_COUNT"
+          if [[ "$count" -le 0 || "$count" -gt ${#candidates[@]} ]]; then
+            count=${#candidates[@]}
+          fi
+
+          # 후보 중에서 인원만큼 골라 PR에 요청합니다.
+          mapfile -t picked < <(printf '%s\n' "${candidates[@]}" | shuf -n "$count")
+          payload=$(printf '%s\n' "${picked[@]}" | jq -R . | jq -s '{reviewers: .}')
+          echo "$payload" | jq -r '.reviewers[]' | sed 's/^/리뷰어로 요청합니다: /'
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/pulls/${number}/requested_reviewers" --input - <<< "$payload"
+
+  # 담당자가 없으면 작성자를 할당합니다.
+  assign-author:
+    name: Assign Author
+    runs-on: ubuntu-latest
+    steps:
+      # PR 이벤트인지 확인합니다.
+      - name: Check pull request
+        id: pull-request
+        run: |
+          set -euo pipefail
+
+          # pull_request 번호와 작성자를 읽습니다. 그 이벤트가 아니면 중단합니다.
+          number=$(jq -r '.pull_request.number // empty' "$GITHUB_EVENT_PATH")
+          author=$(jq -r '.pull_request.user.login // empty' "$GITHUB_EVENT_PATH")
+          if [[ -z "$number" || -z "$author" ]]; then
+            echo "PR 이벤트로만 해당 워크플로를 실행할 수 있습니다."
+            exit 1
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          echo "author=$author" >> "$GITHUB_OUTPUT"
+
+      # 담당자가 없으면 작성자를 할당합니다.
+      - name: Assign author
+        env:
+          PULL_REQUEST_NUMBER: ${{ steps.pull-request.outputs.number }}
+          PULL_REQUEST_AUTHOR: ${{ steps.pull-request.outputs.author }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          number="$PULL_REQUEST_NUMBER"
+          author="$PULL_REQUEST_AUTHOR"
+
+          count=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '.assignees | length')
+          if [[ "$count" -eq 0 ]]; then
+            echo "작성자를 담당자로 할당합니다: ${author}"
+            jq -n --arg author "$author" '{assignees: [$author]}' \
+              | gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${number}/assignees" --input -
+          fi
