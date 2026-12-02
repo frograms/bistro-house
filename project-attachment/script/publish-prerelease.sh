@@ -196,11 +196,12 @@ validate() {
 
 # --- version resolution ---
 
+# latest 태그가 없으면 npm view versions 가 비므로, 이번 채널 태그로 조회한다.
 fetch_npm_versions_json() {
   local package_name="$1"
   local json
 
-  json=$(npm view "$package_name" versions --json 2>/dev/null) || json="null"
+  json=$(npm view "$package_name" versions --json --tag "$channel" 2>/dev/null) || json="null"
   if [ -z "$json" ] || [ "$json" = "null" ]; then
     echo "[]"
   else
