@@ -7,6 +7,7 @@ const sharedConfig: UserConfig = {
     "src/node-index.ts",
     "src/sentry-index.ts",
     "src/server-index.ts",
+    "src/tracing-index.ts",
   ],
   fixedExtension: true,
   outDir: "dist",

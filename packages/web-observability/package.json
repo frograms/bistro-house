@@ -40,6 +40,11 @@
         "types": "./dist/sentry-index.d.ts",
         "import": "./dist/sentry-index.mjs",
         "require": "./dist/sentry-index.cjs"
+      },
+      "./tracing": {
+        "types": "./dist/tracing-index.d.ts",
+        "import": "./dist/tracing-index.mjs",
+        "require": "./dist/tracing-index.cjs"
       }
     }
   },
@@ -48,9 +53,7 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "@hyperdx/browser": "0.26.0",
     "@opentelemetry/api": "1.9.1",
-    "@opentelemetry/core": "2.1.0",
     "@opentelemetry/exporter-trace-otlp-http": "0.204.0",
     "@opentelemetry/sdk-trace-base": "2.1.0",
     "@sentry/core": "10.14.0",
@@ -87,6 +90,10 @@
       "types": "./src/sentry-index.ts",
       "default": "./src/sentry-index.ts"
     },
+    "./tracing": {
+      "types": "./src/tracing-index.ts",
+      "default": "./src/tracing-index.ts"
+    },
     "./README.md": "./README.md"
   },
   "main": "./dist/node-index.cjs",
@@ -101,25 +108,21 @@
   "types": "./dist/browser-index.d.ts",
   "sideEffects": false,
   "dependencies": {
+    "@hyperdx/browser": "^0.26.0",
+    "@opentelemetry/core": "^2.1.0",
     "@opentelemetry/instrumentation": "^0.204.0",
     "@opentelemetry/instrumentation-http": "^0.204.0",
+    "@opentelemetry/resources": "^2.1.0",
+    "@opentelemetry/sdk-trace-node": "^2.1.0",
     "web-vitals": "^6.2.3"
   },
   "peerDependencies": {
-    "@hyperdx/browser": ">=0.26.0",
     "@opentelemetry/api": "1.9.1",
-    "@opentelemetry/core": ">=1.30.0 <3",
     "@opentelemetry/exporter-trace-otlp-http": ">=0.57.0",
     "@opentelemetry/sdk-trace-base": ">=1.30.0 <3",
     "@sentry/opentelemetry": ">=9.0.0"
   },
   "peerDependenciesMeta": {
-    "@hyperdx/browser": {
-      "optional": true
-    },
-    "@opentelemetry/core": {
-      "optional": true
-    },
     "@opentelemetry/exporter-trace-otlp-http": {
       "optional": true
     },
