@@ -110,6 +110,37 @@ O11y.init({
 
 오류 경계(`ErrorBoundary`·`HydratedRouter onError`)가 잡은 오류는 자동으로 남지 않으므로 `logger.error` 로 직접 남깁니다.
 
+## 구형 브라우저에서 쓰기
+
+이 패키지와 의존성 `web-vitals` 는 ES2020 문법과 최신 내장 API 를 씁니다. 구형 브라우저(예: Chrome 38 TV)를 지원하는 앱은 **문법 변환과 polyfill 을 앱(호스트)이 맡습니다.** 이 패키지는 polyfill 을 넣지 않습니다.
+
+1. **문법 변환**: `@watcha-authentic/web-observability` 와 `web-vitals` 를 번들러의 변환 대상(babel 등)에 넣습니다.
+2. **브라우저 tracing 끄기**: `tracesSampleRate: 0` 이면 HyperDX SDK 를 불러오지 않습니다. HyperDX 는 구형 브라우저를 지원하지 않습니다.
+3. **내장 API polyfill**: 대상 브라우저에 없는 것만 넣습니다.
+
+| API                                                                                                      | 쓰는 곳                                | 지원 시작(Chrome) |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------- | ----------------- |
+| `globalThis`                                                                                             | `web-vitals`                           | 71                |
+| `queueMicrotask`                                                                                         | `web-vitals`(PerformanceObserver 콜백) | 71                |
+| `Array.prototype.at`                                                                                     | `web-vitals`(CLS·INP)                  | 92                |
+| `Array.prototype.flatMap`                                                                                | 로그 전송                              | 69                |
+| `Object.entries`·`Array.from`·`Array.prototype.find`·`includes`·`String.prototype.startsWith`·`padStart` | 로그·세션                              | 41~57             |
+| `Promise`·`Map`·`Set`·`WeakMap`                                                                          | 공통                                   | 32~38             |
+| `fetch`·`TextEncoder`                                                                                    | 로그 전송                              | 42·38             |
+
+`fetch` 의 `keepalive` 옵션·`requestIdleCallback`·`performance.timeOrigin` 은 없으면 그 기능 없이 동작합니다(polyfill 불필요).
+
+4. **Web Vitals 측정 API**: 지표는 브라우저의 측정 API 가 있어야 잽니다. 내장 API 와 달리 대부분 polyfill 로 만들 수 없습니다.
+
+| 지표    | 필요한 API(지원 시작 Chrome)                                     | polyfill                                                                                                                   |
+| ------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| TTFB    | Navigation Timing Level 2 — `getEntriesByType("navigation")`(57) | **가능** — 없으면 `performance.timing` 으로 `navigation` 항목을 만들어 돌려줍니다(`web-vitals` 는 `responseStart` 만 읽음) |
+| FCP     | Paint Timing(60)                                                 | 불가                                                                                                                       |
+| LCP·CLS | Largest Contentful Paint·Layout Instability(77)                  | 불가                                                                                                                       |
+| INP     | Event Timing(96)                                                 | 불가                                                                                                                       |
+
+API 가 없는 지표는 오류 없이 보고되지 않습니다. `web-vitals` 를 올릴 때 이 표를 함께 확인합니다.
+
 ## 서버 설정
 
 **호출 순서가 중요합니다.** `O11y.init` → `Sentry.init` → `installW3CPropagator` → `instrumentIncomingHttp` 순서로 부르고, 미들웨어는 `sessionContext` → `jsonAccessLog` 순서로 연결합니다. `O11y.init` 전에 `/sentry` 를 부르면 오류가 납니다.
@@ -189,29 +220,6 @@ process.once("SIGTERM", () => shutdown().finally(() => process.exit(0)));
 
 `captureUncaughtErrors` 는 종료 동작을 바꾸지 않습니다. 다른 `unhandledRejection` 리스너가 없으면 Node 기본(`--unhandled-rejections=throw`)대로 프로세스가 종료됩니다. **Sentry 와 함께 쓰는 동안에는 Sentry 의 리스너가 있어 프로세스가 유지되지만, Sentry 를 걷어내면 처리 안 된 거절 한 번에 프로세스가 종료됩니다.** 걷어내기 전에 처리 안 된 거절을 정리하거나, 유지가 필요하면 `--unhandled-rejections=warn` 을 지정합니다.
 
-## 구형 브라우저(`/legacy`)
-
-통합 진입점(`.`)의 브라우저 구현은 HyperDX·`web-vitals` 와 최신 내장 API 를 써서 구형 브라우저(예: Chrome 38 TV)에서 돌지 않습니다. `/legacy` 는 ES5 내장 API 만 쓰는 경량 Web Vitals 리포터입니다.
-
-**문법은 다른 진입점처럼 ES2020 입니다. 앱 번들러가 자기 대상 브라우저로 변환하도록 이 패키지를 변환 대상(babel 등)에 넣습니다.**
-
-```js
-import { startLegacyWebVitals } from "@watcha-authentic/web-observability/legacy";
-
-startLegacyWebVitals({
-  endpoint: "/otel", // 같은 출처의 OTLP 수신 경로
-  environment: "production",
-  release: "v1.2.3",
-  service: "my-tv-browser", // -browser 로 끝나야 합니다
-  webVitalsSampleRate: 1, // 페이지 로드 단위 비율
-});
-```
-
-- LCP·CLS·FCP·TTFB·PAGE_LOAD 를 페이지마다 한 번, 로드 20초 뒤(`sendDelay`)나 페이지를 떠날 때 보냅니다. `PerformanceObserver` 가 없으면 Navigation Timing(TTFB·PAGE_LOAD)만 보냅니다. INP 는 없습니다.
-- 이벤트 형식은 통합 진입점의 Web Vitals 와 같고 `rum.sdk` 가 `legacy` 입니다. 샘플된 SSR `traceparent` meta 와 서버가 내린 `o11y_sid` 쿠키(`session.id`)를 잇습니다.
-- 비동기 XHR 로 보냅니다(구형 브라우저에 `sendBeacon`·`fetch keepalive` 가 없음). 페이지를 떠날 때 보내는 요청은 유실될 수 있습니다.
-- 오류 로그·브라우저 tracing 은 없습니다.
-
 ## 옵션
 
 `init({ browser: {...} })` 또는 `init({ server: {...} })` 안에 넣습니다. 공통 옵션은 양쪽 모두에 쓸 수 있습니다.
@@ -265,4 +273,3 @@ startLegacyWebVitals({
 | `/server`  | 서버 진입 파일       | 세션·액세스 로그·traceparent·라우트·HTTP 계측                                             |
 | `/sentry`  | Sentry 병행 기간에만 | Sentry 트레이서의 스팬을 OTLP 로 보냅니다. Sentry 를 걷어내면 `/tracing` 으로 바꿉니다    |
 | `/tracing` | Sentry 없는 서버     | 서버 트레이서(`startTracing`)                                                             |
-| `/legacy`  | 구형 브라우저        | 경량 Web Vitals 리포터(`startLegacyWebVitals`). 앱 번들러가 ES5 로 변환                   |

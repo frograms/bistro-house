@@ -41,11 +41,6 @@
         "import": "./dist/sentry-index.mjs",
         "require": "./dist/sentry-index.cjs"
       },
-      "./legacy": {
-        "types": "./dist/legacy-index.d.ts",
-        "import": "./dist/legacy-index.mjs",
-        "require": "./dist/legacy-index.cjs"
-      },
       "./tracing": {
         "types": "./dist/tracing-index.d.ts",
         "import": "./dist/tracing-index.mjs",
@@ -95,10 +90,6 @@
       "types": "./src/sentry-index.ts",
       "default": "./src/sentry-index.ts"
     },
-    "./legacy": {
-      "types": "./src/legacy-index.ts",
-      "default": "./src/legacy-index.ts"
-    },
     "./tracing": {
       "types": "./src/tracing-index.ts",
       "default": "./src/tracing-index.ts"
@@ -112,7 +103,7 @@
     "build:post": "bash ./project-attachment/post-build.sh",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "tsc && tsc -p tsconfig.legacy.json"
+    "typecheck": "tsc"
   },
   "types": "./dist/browser-index.d.ts",
   "sideEffects": false,

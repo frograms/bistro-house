@@ -4,7 +4,6 @@ import { defineConfig, type UserConfig } from "tsdown";
 const sharedConfig: UserConfig = {
   entry: [
     "src/browser-index.ts",
-    "src/legacy-index.ts",
     "src/node-index.ts",
     "src/sentry-index.ts",
     "src/server-index.ts",
