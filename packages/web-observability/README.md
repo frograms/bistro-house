@@ -132,12 +132,12 @@ O11y.init({
 
 4. **Web Vitals 측정 API**: 지표는 브라우저의 측정 API 가 있어야 잽니다. 내장 API 와 달리 대부분 polyfill 로 만들 수 없습니다.
 
-| 지표    | 필요한 API(지원 시작 Chrome)                                     | polyfill                                                                                                                   |
-| ------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| TTFB    | Navigation Timing Level 2 — `getEntriesByType("navigation")`(57) | **가능** — 없으면 `performance.timing` 으로 `navigation` 항목을 만들어 돌려줍니다(`web-vitals` 는 `responseStart` 만 읽음) |
-| FCP     | Paint Timing(60)                                                 | 불가                                                                                                                       |
-| LCP·CLS | Largest Contentful Paint·Layout Instability(77)                  | 불가                                                                                                                       |
-| INP     | Event Timing(96)                                                 | 불가                                                                                                                       |
+| 지표    | 필요한 API(지원 시작 Chrome)                                     | polyfill                                                                                                                                                      |
+| ------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TTFB    | Navigation Timing Level 2 — `getEntriesByType("navigation")`(57) | **가능** — `getEntriesByType("navigation")` 이 비어 있으면 `performance.timing` 값을 `navigationStart` 기준 상대 시각으로 바꾼 `navigation` 항목을 돌려줍니다 |
+| FCP     | Paint Timing(60)                                                 | 불가                                                                                                                                                          |
+| LCP·CLS | Largest Contentful Paint·Layout Instability(77)                  | 불가                                                                                                                                                          |
+| INP     | Event Timing(96)                                                 | 불가                                                                                                                                                          |
 
 API 가 없는 지표는 오류 없이 보고되지 않습니다. `web-vitals` 를 올릴 때 이 표를 함께 확인합니다.
 
