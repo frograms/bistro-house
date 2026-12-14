@@ -1,6 +1,6 @@
 /**
- * 구형 브라우저(ES5, 예: Chrome 38 TV)용 진입점(/legacy). 통합 진입점(.)의 브라우저 구현은 ES2020·HyperDX·web-vitals 를 써서 돌지 않는다.
- * `tsconfig.legacy.json` 이 ES5 문법·ES5 내장 API(lib)로만 따로 빌드한다 — 이 파일은 다른 모듈을 import 하지 않는다.
+ * 구형 브라우저(예: Chrome 38 TV)용 진입점(/legacy). 통합 진입점(.)의 브라우저 구현은 HyperDX·web-vitals 와 최신 내장 API 를 써서 돌지 않는다.
+ * 다른 진입점처럼 ES2020 으로 빌드하고 ES5 변환은 쓰는 앱의 번들러가 맡는다. 내장 API 는 ES5 것만 쓴다(`tsconfig.legacy.json` 으로 타입 검사).
  * 보내는 이벤트는 통합 진입점의 Web Vitals 와 같은 형식이고 `rum.sdk` 만 `legacy` 다.
  */
 

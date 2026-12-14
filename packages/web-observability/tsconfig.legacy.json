@@ -3,12 +3,7 @@
   "compilerOptions": {
     "target": "ES5",
     "lib": ["ES5", "DOM"],
-    "types": [],
-    "module": "ES2015",
-    "noEmit": false,
-    "declaration": true,
-    "allowImportingTsExtensions": false,
-    "outDir": "dist"
+    "types": []
   },
   "include": ["src/legacy-index.ts"],
   "exclude": []

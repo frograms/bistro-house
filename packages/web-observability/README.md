@@ -191,7 +191,9 @@ process.once("SIGTERM", () => shutdown().finally(() => process.exit(0)));
 
 ## 구형 브라우저(`/legacy`)
 
-통합 진입점(`.`)의 브라우저 구현은 ES2020 문법·HyperDX·`web-vitals` 를 써서 구형 브라우저(예: Chrome 38 TV)에서 돌지 않습니다. `/legacy` 는 ES5 로 빌드한 경량 Web Vitals 리포터만 제공합니다. 번들러 변환 대상에 넣지 않아도 됩니다.
+통합 진입점(`.`)의 브라우저 구현은 HyperDX·`web-vitals` 와 최신 내장 API 를 써서 구형 브라우저(예: Chrome 38 TV)에서 돌지 않습니다. `/legacy` 는 ES5 내장 API 만 쓰는 경량 Web Vitals 리포터입니다.
+
+**문법은 다른 진입점처럼 ES2020 입니다. 앱 번들러가 자기 대상 브라우저로 변환하도록 이 패키지를 변환 대상(babel 등)에 넣습니다.**
 
 ```js
 import { startLegacyWebVitals } from "@watcha-authentic/web-observability/legacy";
@@ -263,4 +265,4 @@ startLegacyWebVitals({
 | `/server`  | 서버 진입 파일       | 세션·액세스 로그·traceparent·라우트·HTTP 계측                                             |
 | `/sentry`  | Sentry 병행 기간에만 | Sentry 트레이서의 스팬을 OTLP 로 보냅니다. Sentry 를 걷어내면 `/tracing` 으로 바꿉니다    |
 | `/tracing` | Sentry 없는 서버     | 서버 트레이서(`startTracing`)                                                             |
-| `/legacy`  | 구형 브라우저        | ES5 경량 Web Vitals 리포터(`startLegacyWebVitals`)                                        |
+| `/legacy`  | 구형 브라우저        | 경량 Web Vitals 리포터(`startLegacyWebVitals`). 앱 번들러가 ES5 로 변환                   |

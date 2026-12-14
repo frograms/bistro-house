@@ -43,7 +43,8 @@
       },
       "./legacy": {
         "types": "./dist/legacy-index.d.ts",
-        "default": "./dist/legacy-index.js"
+        "import": "./dist/legacy-index.mjs",
+        "require": "./dist/legacy-index.cjs"
       },
       "./tracing": {
         "types": "./dist/tracing-index.d.ts",
@@ -107,11 +108,11 @@
   "main": "./dist/node-index.cjs",
   "module": "./dist/browser-index.mjs",
   "scripts": {
-    "build": "rm -rf ./dist && tsdown && tsc -p tsconfig.legacy.json && pnpm build:post",
+    "build": "rm -rf ./dist && tsdown && pnpm build:post",
     "build:post": "bash ./project-attachment/post-build.sh",
     "lint": "eslint .",
     "test": "vitest run",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p tsconfig.legacy.json"
   },
   "types": "./dist/browser-index.d.ts",
   "sideEffects": false,
