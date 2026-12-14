@@ -1,4 +1,4 @@
-// 통합 진입점(.)의 서버 구현이 쓰는 스팬 도구 — @opentelemetry/api 만 쓴다(@opentelemetry/core 는 /server·/sentry 전용 peer)
+// 통합 진입점(.)의 서버 구현이 쓰는 스팬 도구 — @opentelemetry/api 만 쓴다
 import type { SpanContext } from "@opentelemetry/api";
 import { SpanStatusCode, trace, TraceFlags } from "@opentelemetry/api";
 

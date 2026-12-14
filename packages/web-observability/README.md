@@ -79,17 +79,15 @@ pnpm add @watcha-authentic/web-observability @opentelemetry/api
 
 **`@opentelemetry/api` 는 프로젝트에 한 버전만 있어야 합니다.** 앱·Sentry·이 패키지가 같은 인스턴스를 써야 서버 트레이스가 이어집니다. `pnpm why @opentelemetry/api` 에 버전이 하나만 나오는지 확인합니다.
 
-쓰는 기능에 따라 추가로 설치합니다.
+쓰는 기능에 따라 추가로 설치합니다. 나머지 OTel SDK·HyperDX 는 이 패키지가 함께 설치합니다.
 
-| 패키지                                    | 버전          | 필요한 경우                              |
-| ----------------------------------------- | ------------- | ---------------------------------------- |
-| `@hyperdx/browser`                        | `>=0.26.0`    | 브라우저 tracing(`tracesSampleRate` > 0) |
-| `@opentelemetry/core`                     | `>=1.30.0 <3` | `/server`, `/sentry`                     |
-| `@opentelemetry/sdk-trace-base`           | `>=1.30.0 <3` | `/sentry`                                |
-| `@opentelemetry/exporter-trace-otlp-http` | `>=0.57.0`    | `/sentry`                                |
-| `@sentry/opentelemetry`                   | `>=9.0.0`     | `/sentry`                                |
+| 패키지                                    | 버전          | 필요한 경우           |
+| ----------------------------------------- | ------------- | --------------------- |
+| `@opentelemetry/exporter-trace-otlp-http` | `>=0.57.0`    | `/sentry`, `/tracing` |
+| `@opentelemetry/sdk-trace-base`           | `>=1.30.0 <3` | `/sentry`             |
+| `@sentry/opentelemetry`                   | `>=9.0.0`     | `/sentry`             |
 
-Sentry 와 함께 쓰는 동안 OTel SDK 메이저는 Sentry 에 맞춥니다(Sentry 9 → OTel 1.x, Sentry 10 → OTel 2.x).
+Sentry 와 함께 쓰는 동안(`/sentry`) OTel SDK 메이저는 Sentry 에 맞춥니다(Sentry 9 → OTel 1.x, Sentry 10 → OTel 2.x). Sentry 의 트레이서가 만든 스팬을 이 SDK 로 보내기 때문입니다. `/tracing` 은 OTel 2.x 를 쓰므로 exporter 도 `>=0.200.0` 을 설치합니다.
 
 **`@sentry/opentelemetry` 는 앱의 Sentry SDK(`@sentry/node` 등)와 정확히 같은 버전을 설치합니다.** peer 범위(`>=9.0.0`)만으로는 맞춰지지 않습니다.
 
@@ -167,9 +165,50 @@ const traceparent = getServerTraceparent();
 | `getServerTraceparent`          | 문서의 `<meta name="traceparent">` 값(미샘플 요청은 `-00`) |
 | `setUser`                       | 이 요청의 로그에 `user.id`. 인증 쿠키 값은 넣지 않습니다   |
 
+### Sentry 없이 서버 트레이스(`/tracing`)
+
+Sentry 를 쓰지 않거나 Sentry 가 OTel 트레이서가 아닌 앱(Sentry 7 이하)은 `startTracing` 으로 트레이서를 세웁니다. 위 예시의 `Sentry.init`·`installW3CPropagator`·`instrumentIncomingHttp` 자리를 대신합니다.
+
+```js
+// node -r 로 앱보다 먼저 로드하는 파일 — http 모듈을 계측하려면 앱이 http 를 불러오기 전이어야 합니다
+const { startTracing } = require("@watcha-authentic/web-observability/tracing");
+
+const { shutdown } = startTracing({
+  endpoint: "http://otel-collector:4318/v1/traces",
+  isUntracedPath, // createPathMatcher 결과 등
+  sampleRate: 0.1,
+});
+process.once("SIGTERM", () => shutdown().finally(() => process.exit(0)));
+```
+
+- 부모 기반 비율 샘플러, W3C 전파기(샘플된 요청에만 `traceparent`), OTLP 전송, 들어오는 요청 HTTP 계측을 등록합니다.
+- `service`·`release`·`environment` 는 스팬이 끝날 때의 `O11y.init({ server })` 설정에서 읽습니다. 빌드 시점에만 아는 `release` 를 앱 코드가 나중에 `init` 으로 넘겨도 서버 스팬에 실립니다.
+- 트레이스를 켤지(엔드포인트·비율)는 `startTracing` 호출 여부로 정합니다. `init` 의 `tracesEndpoint`·`tracesSampleRate` 는 `/sentry` 전용입니다.
+
 ### 처리 안 된 거절과 프로세스 종료
 
 `captureUncaughtErrors` 는 종료 동작을 바꾸지 않습니다. 다른 `unhandledRejection` 리스너가 없으면 Node 기본(`--unhandled-rejections=throw`)대로 프로세스가 종료됩니다. **Sentry 와 함께 쓰는 동안에는 Sentry 의 리스너가 있어 프로세스가 유지되지만, Sentry 를 걷어내면 처리 안 된 거절 한 번에 프로세스가 종료됩니다.** 걷어내기 전에 처리 안 된 거절을 정리하거나, 유지가 필요하면 `--unhandled-rejections=warn` 을 지정합니다.
+
+## 구형 브라우저(`/legacy`)
+
+통합 진입점(`.`)의 브라우저 구현은 ES2020 문법·HyperDX·`web-vitals` 를 써서 구형 브라우저(예: Chrome 38 TV)에서 돌지 않습니다. `/legacy` 는 ES5 로 빌드한 경량 Web Vitals 리포터만 제공합니다. 번들러 변환 대상에 넣지 않아도 됩니다.
+
+```js
+import { startLegacyWebVitals } from "@watcha-authentic/web-observability/legacy";
+
+startLegacyWebVitals({
+  endpoint: "/otel", // 같은 출처의 OTLP 수신 경로
+  environment: "production",
+  release: "v1.2.3",
+  service: "my-tv-browser", // -browser 로 끝나야 합니다
+  webVitalsSampleRate: 1, // 페이지 로드 단위 비율
+});
+```
+
+- LCP·CLS·FCP·TTFB·PAGE_LOAD 를 페이지마다 한 번, 로드 20초 뒤(`sendDelay`)나 페이지를 떠날 때 보냅니다. `PerformanceObserver` 가 없으면 Navigation Timing(TTFB·PAGE_LOAD)만 보냅니다. INP 는 없습니다.
+- 이벤트 형식은 통합 진입점의 Web Vitals 와 같고 `rum.sdk` 가 `legacy` 입니다. 샘플된 SSR `traceparent` meta 와 서버가 내린 `o11y_sid` 쿠키(`session.id`)를 잇습니다.
+- 비동기 XHR 로 보냅니다(구형 브라우저에 `sendBeacon`·`fetch keepalive` 가 없음). 페이지를 떠날 때 보내는 요청은 유실될 수 있습니다.
+- 오류 로그·브라우저 tracing 은 없습니다.
 
 ## 옵션
 
@@ -218,8 +257,10 @@ const traceparent = getServerTraceparent();
 
 ## 진입점
 
-| 경로      | 쓰는 곳              | 내용                                                                                      |
-| --------- | -------------------- | ----------------------------------------------------------------------------------------- |
-| `.`       | 앱 코드 전반         | `init`·`logger`·`setUser`·`getSessionId`. 번들러가 브라우저·서버 구현을 자동으로 고릅니다 |
-| `/server` | 서버 진입 파일       | 세션·액세스 로그·traceparent·라우트·HTTP 계측                                             |
-| `/sentry` | Sentry 병행 기간에만 | Sentry 트레이서의 스팬을 OTLP 로 보냅니다. Sentry 를 걷어내면 지웁니다                    |
+| 경로       | 쓰는 곳              | 내용                                                                                      |
+| ---------- | -------------------- | ----------------------------------------------------------------------------------------- |
+| `.`        | 앱 코드 전반         | `init`·`logger`·`setUser`·`getSessionId`. 번들러가 브라우저·서버 구현을 자동으로 고릅니다 |
+| `/server`  | 서버 진입 파일       | 세션·액세스 로그·traceparent·라우트·HTTP 계측                                             |
+| `/sentry`  | Sentry 병행 기간에만 | Sentry 트레이서의 스팬을 OTLP 로 보냅니다. Sentry 를 걷어내면 `/tracing` 으로 바꿉니다    |
+| `/tracing` | Sentry 없는 서버     | 서버 트레이서(`startTracing`)                                                             |
+| `/legacy`  | 구형 브라우저        | ES5 경량 Web Vitals 리포터(`startLegacyWebVitals`)                                        |
