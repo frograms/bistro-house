@@ -216,7 +216,7 @@ jobs:
             [ -z "$PACKAGE_PATH" ] && continue
             PACKAGE_SHORT=$(basename "$PACKAGE_PATH")
             echo "📦 patch 배포: $PACKAGE_SHORT"
-            OUTPUT=$(bash ./project-attachment/script/publish-patch.sh "$PACKAGE_SHORT" npm-oidc 2>&1 | tee /dev/stderr)
+            OUTPUT=$(bash ./project-attachment/script/publish-patch.sh "$PACKAGE_SHORT" 2>&1 | tee /dev/stderr)
             TAG=$(echo "$OUTPUT" | grep '^publish-prerelease-result-tag=' | tail -1 | cut -d= -f2-)
             if [ -z "$TAG" ]; then
               echo "❌ 태그 결과를 찾지 못했습니다 (publish-prerelease-result-tag 결과를 반환받지 못했습니다)."

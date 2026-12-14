@@ -16,7 +16,7 @@
 ## 전제
 
 - Node.js `^24`, pnpm `^9.9.0`
-- npm **`@watcha-authentic` org publish 권한** (로컬 배포·`prepare-package`는 `npm login`)
+- npm **`@watcha-authentic` org publish 권한** (`prepare-package`는 `npm login`)
 - CI 배포는 **OIDC** (`npm login` 아님)
 
 ## 저장소 구조 (운영)
@@ -38,18 +38,19 @@ bistro-house/
 | `pnpm build`                    | 전체 turbo build                        |
 | `pnpm build:packages`           | `@watcha-authentic/*` 패키지만 build    |
 | `pnpm validate`                 | test · lint · build · typecheck         |
-| `pnpm publish:canary <package>` | 카나리 npm 배포 (로컬, `npm login`)     |
+| `pnpm publish:canary <package>` | 현재 브랜치의 canary 워크플로 실행      |
 | `pnpm prepare-package <name>`   | npm 레지스트리 빈 패키지 선등록 (로컬)  |
 | `pnpm add-package`              | 모노레포 프리셋으로 패키지 스캐폴딩     |
 | `pnpm format`                   | Prettier                                |
 
 ## CI
 
-| 워크플로                                                | 트리거          | 역할                                       |
-| ------------------------------------------------------- | --------------- | ------------------------------------------ |
-| [validate-pr.yml](../.github/workflows/validate-pr.yml) | PR              | 전체 워크스페이스 `pnpm validate`          |
-| [publish.yml](../.github/workflows/publish.yml)         | `master` push   | 변경 패키지 validate → latest 배포         |
-| [publish.yml](../.github/workflows/publish.yml)         | `patch/**` push | 변경 패키지 validate → patch dist-tag 배포 |
+| 워크플로                                                      | 트리거            | 역할                                       |
+| ------------------------------------------------------------- | ----------------- | ------------------------------------------ |
+| [validate-pr.yml](../.github/workflows/validate-pr.yml)       | PR                | 전체 워크스페이스 `pnpm validate`          |
+| [publish.yml](../.github/workflows/publish.yml)               | `master` push     | 변경 패키지 validate → latest 배포         |
+| [publish.yml](../.github/workflows/publish.yml)               | `patch/**` push   | 변경 패키지 validate → patch dist-tag 배포 |
+| [publish-canary.yml](../.github/workflows/publish-canary.yml) | workflow_dispatch | 선택한 브랜치의 패키지를 canary로 배포     |
 
 ## 에이전트 스킬 (`.agents/skills/`)
 
@@ -85,13 +86,15 @@ pnpm exec lerna changed --parseable
 pnpm lerna publish --yes --conventional-commits --no-push --dry-run
 ```
 
-### 카나리 (로컬)
+### 카나리
 
 ```bash
-npm login
 pnpm publish:canary react-slider
+# 현재 브랜치를 ref로 카나리 워크플로를 실행하고 끝날 때까지 기다립니다.
 # 예: 0.1.9-canary.feature-init.0
 ```
+
+패키지 Trusted Publisher에 `publish-canary.yml`이 있어야 합니다. 브랜치는 원격에 푸시되어 있어야 합니다.
 
 ### patch (CI, `patch/**`)
 
@@ -101,10 +104,10 @@ pnpm publish:canary react-slider
 
 - 절차: [Notion — bistro-house npm registry](https://www.notion.so/watcha/bistro-house-npm-registry-2f1a2845fc0f80c7a4c9c2c2b7907d1d)
 
-| 경로                    | 용도                                | 필요한 설정                                            |
-| ----------------------- | ----------------------------------- | ------------------------------------------------------ |
-| `npm login`             | 로컬 `prepare-package`, 로컬 canary | `@watcha-authentic` org publish 권한 계정              |
-| OIDC Trusted Publishing | GitHub Actions latest/patch 배포    | 패키지별 Trusted Publisher, workflow `id-token: write` |
+| 경로                    | 용도                                    | 필요한 설정                                                                                 |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `npm login`             | 로컬 `prepare-package`                  | `@watcha-authentic` org publish 권한 계정                                                   |
+| OIDC Trusted Publishing | GitHub Actions latest/patch/canary 배포 | 패키지별 Trusted Publisher(`publish.yml`, `publish-canary.yml`), workflow `id-token: write` |
 
 ## 패키지 추가·개발 체크
 

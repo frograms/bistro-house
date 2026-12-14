@@ -6,7 +6,7 @@
 # - bash ./project-attachment/script/set-workspace-deps.sh <from-package-name> <to-package-name>
 # - pnpm set-workspace-deps <from-package-name> <to-package-name>
 #
-# Arguments
+# Input (arguments)
 # - from-package-name: 의존성을 받을 패키지 (짧은 이름 또는 @watcha-authentic/*)
 # - to-package-name:   의존성으로 넣을 패키지 (짧은 이름 또는 @watcha-authentic/*)
 #
