@@ -893,6 +893,9 @@ importers:
 
   packages/web-observability:
     dependencies:
+      '@hyperdx/browser':
+        specifier: ^0.26.0
+        version: 0.26.0(zone.js@0.16.3)
       '@opentelemetry/instrumentation':
         specifier: ^0.204.0
         version: 0.204.0(@opentelemetry/api@1.9.1)
@@ -903,9 +906,6 @@ importers:
         specifier: ^6.2.3
         version: 6.2.3
     devDependencies:
-      '@hyperdx/browser':
-        specifier: 0.26.0
-        version: 0.26.0(zone.js@0.16.3)
       '@opentelemetry/api':
         specifier: 1.9.1
         version: 1.9.1
