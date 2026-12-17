@@ -1,0 +1,57 @@
+# 카나리 배포 요청을 받는다. 이 파일은 npm publish를 하지 않는다.
+# publish.yml을 canary로 별도 런 실행하고, 그 런이 끝날 때까지 기다린다.
+name: Publish Canary
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 패키지 짧은 이름 또는 @watcha-authentic/이름입니다. 여러 개면 쉼표로 구분합니다.
+        required: true
+        type: string
+      commit:
+        description: 배포할 커밋. 없으면 브랜치 끝. 실행 브랜치에 포함된 커밋이어야 합니다.
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: publish-canary-${{ github.ref }}-${{ inputs.package }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch publish.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_NAME: ${{ inputs.package }}
+          COMMIT: ${{ inputs.commit }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          # publish.yml 런을 요청하고 주소를 받는다.
+          run_url="$(gh workflow run publish.yml --ref "$REF_NAME" \
+            -f "canary=true" \
+            -f "canary_package=${PACKAGE_NAME}" \
+            -f "canary_commit=${COMMIT}")"
+          run_id="${run_url##*/}"
+          if ! [[ "$run_id" =~ ^[0-9]+$ ]]; then
+            echo "❌ publish.yml 런 번호를 받지 못했습니다." >&2
+            exit 1
+          fi
+
+          # 관찰 전에 런 주소를 출력한다.
+          echo "publish.yml 런: $run_url"
+
+          # 런이 끝날 때까지 본다.
+          gh run watch "$run_id" --exit-status
+
+          # publish.yml 로그의 배포 태그를 그대로 출력한다.
+          gh run view "$run_id" --log | sed -n 's/.*publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'

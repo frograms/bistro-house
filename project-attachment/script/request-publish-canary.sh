@@ -66,50 +66,37 @@ else
   commit="$(git rev-parse HEAD)"
 fi
 
-# 비교를 위해 마지막 런 id를 저장합니다.
-prev_id="$(gh run list --workflow publish.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-
-# 새 런을 요청합니다.
-gh workflow run publish.yml --ref "$branch" -f "publish_type=canary" -f "package=${package_name}" -f "commit=${commit}"
+# 새 런을 요청하고 주소를 받습니다.
+run_url="$(gh workflow run publish-canary.yml --ref "$branch" -f "package=${package_name}" -f "commit=${commit}")"
 workflow_requested=1
+run_id="${run_url##*/}"
+if ! [[ "$run_id" =~ ^[0-9]+$ ]]; then
+  echo "❌ 새 canary 워크플로 런 번호를 받지 못했습니다." >&2
+  exit 1
+fi
 
-# 새 런이 생기기를 기다립니다. 2초 간격으로 최대 30번 확인합니다.
-for _ in $(seq 1 30); do
-  run_id="$(gh run list --workflow publish.yml --branch "$branch" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-  if [ -n "$run_id" ] && [ "$run_id" != "$prev_id" ]; then
+# 관찰 전에 런 주소를 출력합니다.
+echo "카나리 배포 워크플로: $run_url"
+
+# 런이 끝날 때까지 봅니다.
+gh run watch "$run_id" --exit-status
+trap - INT TERM
+
+# 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
+published=""
+for _ in $(seq 1 5); do
+  published="$(gh run view "$run_id" --log 2>/dev/null | sed -n 's/.*publish-prerelease-result-tag=//p' || true)"
+  if [ -n "$published" ]; then
     break
   fi
-  run_id=""
   sleep 2
 done
 
-# 새 런을 찾지 못했으면 오류를 반환합니다.
-if [ -z "$run_id" ]; then
-  echo "❌ 새 canary 워크플로 런을 찾지 못했습니다." >&2
+if [ -z "$published" ]; then
+  echo "❌ 배포 버전을 로그에서 찾지 못했습니다." >&2
   exit 1
-else
-  # 관찰 전에 런 주소를 출력합니다.
-  run_url="$(gh run view "$run_id" --json url --jq .url)"
-  echo "카나리 배포 워크플로: $run_url"
-
-  gh run watch "$run_id" --exit-status
-  trap - INT TERM
-
-  # 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
-  published=""
-  for _ in $(seq 1 5); do
-    published="$(gh run view "$run_id" --log 2>/dev/null | sed -n 's/.*publish-prerelease-result-tag=//p' || true)"
-    if [ -n "$published" ]; then
-      break
-    fi
-    sleep 2
-  done
-  if [ -z "$published" ]; then
-    echo "❌ 배포 버전을 로그에서 찾지 못했습니다." >&2
-    exit 1
-  fi
-  while IFS= read -r published_tag; do
-    [ -z "$published_tag" ] && continue
-    echo "배포 버전: $published_tag"
-  done <<< "$published"
 fi
+while IFS= read -r published_tag; do
+  [ -z "$published_tag" ] && continue
+  echo "배포 버전: $published_tag"
+done <<< "$published"
