@@ -50,7 +50,8 @@ bistro-house/
 | [validate-pr.yml](../.github/workflows/validate-pr.yml)       | PR                | 전체 워크스페이스 `pnpm validate`          |
 | [publish.yml](../.github/workflows/publish.yml)               | `master` push     | 변경 패키지 validate → latest 배포         |
 | [publish.yml](../.github/workflows/publish.yml)               | `patch/**` push   | 변경 패키지 validate → patch dist-tag 배포 |
-| [publish.yml](../.github/workflows/publish.yml)               | workflow_dispatch | publish_type. 비우면 브랜치로 정합니다     |
+| [publish.yml](../.github/workflows/publish.yml)               | workflow_dispatch | canary(필수), canary_package, canary_commit. npm publish는 이 파일 |
+| [publish-canary.yml](../.github/workflows/publish-canary.yml) | workflow_dispatch | publish.yml을 canary로 호출합니다          |
 
 ## 에이전트 스킬 (`.agents/skills/`)
 
@@ -94,7 +95,7 @@ pnpm publish:canary react-slider
 # 예: 0.1.9-canary.feature-init.0
 ```
 
-패키지 Trusted Publisher는 `publish.yml`입니다. 브랜치는 원격에 푸시되어 있어야 합니다.
+`pnpm publish:canary`는 `publish-canary.yml`을 호출하고, 그 워크플로가 `publish.yml`을 실행합니다. 패키지 Trusted Publisher는 `publish.yml`입니다. 브랜치는 원격에 푸시되어 있어야 합니다.
 
 ### patch (CI, `patch/**`)
 
