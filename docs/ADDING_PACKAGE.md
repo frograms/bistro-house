@@ -40,7 +40,7 @@ flowchart LR
 | 4    | 구현 · README · 루트 목록 · 로컬 검증    | `pnpm validate --filter=@watcha-authentic/<name>` 성공 · 루트 Packages 반영 |
 | 5    | PR → `master`                            | `validate-pr` 통과 후 Lerna-Lite 정식 배포                                  |
 
-카나리로 tarball·설치를 먼저 검증할 때는 **1번 이후·5번 이전**에 `pnpm publish:canary <name>`으로 현재 브랜치의 카나리 워크플로를 실행할 수 있습니다. 브랜치는 원격에 푸시되어 있어야 하고, Trusted Publisher에 `publish-canary.yml`이 있어야 합니다.
+카나리로 tarball·설치를 먼저 검증할 때는 **1번 이후·5번 이전**에 `pnpm publish:canary <name>`으로 현재 브랜치의 카나리 배포를 실행할 수 있습니다. 브랜치는 원격에 푸시되어 있어야 하고, Trusted Publisher는 `publish.yml`입니다.
 
 ---
 
@@ -89,8 +89,8 @@ pnpm prepare-package <package-name>
 `master` merge 시 [publish.yml](../.github/workflows/publish.yml)이 `lerna publish`를 실행합니다. **패키지별 Trusted Publisher가 없으면 CI가 실패**합니다.
 
 - 설정 절차: **[bistro-house npm registry](https://www.notion.so/watcha/bistro-house-npm-registry-2f1a2845fc0f80c7a4c9c2c2b7907d1d)** (Notion)
-- Publisher 예: `frograms` / `bistro-house` / **`publish.yml`**, canary는 **`publish-canary.yml`**
-- 패키지당 Trusted Publisher는 여러 워크플로를 등록할 수 있다. canary는 `publish-canary.yml`을 따로 등록한다. ([npm 문서](https://docs.npmjs.com/trusted-publishers/))
+- Publisher 예: `frograms` / `bistro-house` / **`publish.yml`**
+- latest, patch, canary가 같은 워크플로 파일을 쓴다. ([npm 문서](https://docs.npmjs.com/trusted-publishers/))
 
 1번(`prepare-package`)과 **3번(`add-package`) 사이**에 진행하면 됩니다. **`master` merge 전**에는 반드시 완료하세요.  
 로컬 `prepare-package`·`add-package`·구현 작업에는 OIDC가 필요하지 않습니다.
