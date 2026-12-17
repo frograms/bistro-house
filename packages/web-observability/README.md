@@ -79,15 +79,16 @@ pnpm add @watcha-authentic/web-observability @opentelemetry/api
 
 **`@opentelemetry/api` 는 프로젝트에 한 버전만 있어야 합니다.** 앱·Sentry·이 패키지가 같은 인스턴스를 써야 서버 트레이스가 이어집니다. `pnpm why @opentelemetry/api` 에 버전이 하나만 나오는지 확인합니다.
 
-쓰는 기능에 따라 추가로 설치합니다.
+브라우저 tracing SDK(`@hyperdx/browser`)는 이 패키지가 함께 설치합니다. 앱에 직접 설치하지 않습니다.
 
-| 패키지                                    | 버전          | 필요한 경우                              |
-| ----------------------------------------- | ------------- | ---------------------------------------- |
-| `@hyperdx/browser`                        | `>=0.26.0`    | 브라우저 tracing(`tracesSampleRate` > 0) |
-| `@opentelemetry/core`                     | `>=1.30.0 <3` | `/server`, `/sentry`                     |
-| `@opentelemetry/sdk-trace-base`           | `>=1.30.0 <3` | `/sentry`                                |
-| `@opentelemetry/exporter-trace-otlp-http` | `>=0.57.0`    | `/sentry`                                |
-| `@sentry/opentelemetry`                   | `>=9.0.0`     | `/sentry`                                |
+서버는 쓰는 기능에 따라 추가로 설치합니다.
+
+| 패키지                                    | 버전          | 필요한 경우          |
+| ----------------------------------------- | ------------- | -------------------- |
+| `@opentelemetry/core`                     | `>=1.30.0 <3` | `/server`, `/sentry` |
+| `@opentelemetry/sdk-trace-base`           | `>=1.30.0 <3` | `/sentry`            |
+| `@opentelemetry/exporter-trace-otlp-http` | `>=0.57.0`    | `/sentry`            |
+| `@sentry/opentelemetry`                   | `>=9.0.0`     | `/sentry`            |
 
 Sentry 와 함께 쓰는 동안 OTel SDK 메이저는 Sentry 에 맞춥니다(Sentry 9 → OTel 1.x, Sentry 10 → OTel 2.x).
 
