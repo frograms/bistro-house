@@ -42,7 +42,7 @@ jobs:
             -f "canary_package=${PACKAGE_NAME}" \
             -f "canary_commit=${COMMIT}")"
           run_id="${run_url##*/}"
-          if ! [[ "$run_id" =~ ^[0-9]+$ ]]; then
+          if [ -z "$run_id" ]; then
             echo "❌ publish.yml 런 번호를 받지 못했습니다." >&2
             exit 1
           fi

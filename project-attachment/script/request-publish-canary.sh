@@ -70,7 +70,7 @@ fi
 run_url="$(gh workflow run publish-canary.yml --ref "$branch" -f "package=${package_name}" -f "commit=${commit}")"
 workflow_requested=1
 run_id="${run_url##*/}"
-if ! [[ "$run_id" =~ ^[0-9]+$ ]]; then
+if [ -z "$run_id" ]; then
   echo "❌ 새 canary 워크플로 런 번호를 받지 못했습니다." >&2
   exit 1
 fi
