@@ -40,7 +40,7 @@ flowchart LR
 | 4    | 구현 · README · 루트 목록 · 로컬 검증    | `pnpm validate --filter=@watcha-authentic/<name>` 성공 · 루트 Packages 반영 |
 | 5    | PR → `master`                            | `validate-pr` 통과 후 Lerna-Lite 정식 배포                                  |
 
-카나리로 tarball·설치를 먼저 검증할 때는 **1번 이후·5번 이전**에 `pnpm publish:canary <name>`(로컬 `npm login`)을 쓸 수 있습니다.
+카나리로 tarball·설치를 먼저 검증할 때는 **1번 이후·5번 이전**에 `pnpm publish:canary <name>`으로 현재 브랜치의 카나리 배포를 실행할 수 있습니다. 브랜치는 원격에 푸시되어 있어야 하고, Trusted Publisher는 `publish.yml`입니다.
 
 ---
 
@@ -90,7 +90,7 @@ pnpm prepare-package <package-name>
 
 - 설정 절차: **[bistro-house npm registry](https://www.notion.so/watcha/bistro-house-npm-registry-2f1a2845fc0f80c7a4c9c2c2b7907d1d)** (Notion)
 - Publisher 예: `frograms` / `bistro-house` / **`publish.yml`**
-- 패키지당 Publisher **1개**, 워크플로 파일명도 **1개**만 등록 가능 ([npm 문서](https://docs.npmjs.com/trusted-publishers/))
+- latest, patch, canary가 같은 워크플로 파일을 쓴다. ([npm 문서](https://docs.npmjs.com/trusted-publishers/))
 
 1번(`prepare-package`)과 **3번(`add-package`) 사이**에 진행하면 됩니다. **`master` merge 전**에는 반드시 완료하세요.  
 로컬 `prepare-package`·`add-package`·구현 작업에는 OIDC가 필요하지 않습니다.
@@ -232,7 +232,6 @@ pnpm build --filter=@watcha-authentic/<name>
 ### 배포 전 검증 (선택)
 
 ```bash
-npm login
 pnpm publish:canary <name>
 # 설치: pnpm add @watcha-authentic/<name>@canary
 ```
