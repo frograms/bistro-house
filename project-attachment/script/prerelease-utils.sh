@@ -38,8 +38,8 @@ resolve_package() {
     return 2
   fi
 
-  full_package_name=$(node -p "require('./${package_json}').name")
-  current_version=$(node -p "require('./${package_json}').version")
+  full_package_name=$(node -p "require('$root_dir/$package_json').name")
+  current_version=$(node -p "require('$root_dir/$package_json').version")
 
   if [ -n "$given_name" ] && [ "$full_package_name" != "$given_name" ]; then
     echo "❌ 오류: package.json의 name이 일치하지 않습니다."

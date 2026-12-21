@@ -85,7 +85,7 @@ validate_channel() {
 
 validate_package_build() {
   local has_build
-  has_build=$(node -p "require('./${package_json}').scripts?.build ? 'yes' : 'no'")
+  has_build=$(node -p "require('$root_dir/$package_json').scripts?.build ? 'yes' : 'no'")
   if [ "$has_build" != "yes" ]; then
     echo "❌ 오류: ${full_package_name} 의 package.json에 build 스크립트가 없습니다."
     return 1
