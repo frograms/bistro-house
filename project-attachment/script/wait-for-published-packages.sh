@@ -1,12 +1,22 @@
 #!/bin/bash
-# npm publish 직후 HEAD release tag 버전이 registry에 보일 때까지 대기한다.
-# 다음 pnpm install이 새 버전을 resolve할 수 있게 한다.
+
+# HEAD의 release tag 버전이 registry에 보일 때까지 기다립니다.
 #
-# Usage: bash wait-for-published-packages.sh
-# 입력: HEAD의 release tag
+# Usage
+# - bash ./project-attachment/script/wait-for-published-packages.sh
+#
+# Input (variables)
+# - WAIT_PUBLISHED_PACKAGES_MAX_ATTEMPTS: 확인 횟수. 기본값 30
+# - WAIT_PUBLISHED_PACKAGES_DELAY_SECONDS: 확인 간격(초). 기본값 5
+#
+# Input
+# - HEAD에 붙은 release tag. 인자는 없습니다.
 #   - latest: @watcha-authentic/eslint-config@1.2.1
 #   - patch:  @watcha-authentic/react-slider@1.1.0-patch.1
-# 종료 코드: 전부 확인 시 0, 시간 초과 시 1
+#
+# Return
+# - 0: 전부 확인했거나 대상 tag가 없음
+# - 1: 시간 초과
 
 set -euo pipefail
 

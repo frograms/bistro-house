@@ -1,5 +1,9 @@
 #!/bin/bash
-# packages/* 가 비어 있어도 성공하는 패키지 빌드 헬퍼입니다.
+
+# packages/* 를 빌드합니다. 패키지가 없어도 성공합니다.
+#
+# Usage
+# - bash ./project-attachment/script/build-packages.sh
 
 set -e
 

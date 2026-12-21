@@ -7,6 +7,9 @@
 #
 # Input (arguments)
 # - package: 패키지 짧은 이름 또는 전체 이름
+#
+# Output (stdout)
+# - 성공 시 마지막 줄 publish-prerelease-result-tag=@scope/pkg@version
 
 set -e
 

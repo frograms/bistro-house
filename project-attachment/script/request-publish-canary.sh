@@ -2,8 +2,19 @@
 
 # 현재 브랜치의 canary 게시 워크플로를 실행합니다.
 #
-# Usage: bash ./project-attachment/script/request-publish-canary.sh <package> [commit]
-# commit이 없으면 실행 시점의 HEAD를 넘깁니다.
+# Requirement
+# - gh: GitHub CLI. 워크플로 실행, 관찰, 로그 조회에 사용합니다.
+# - 브랜치가 origin에 푸시되어 있어야 합니다.
+#
+# Usage
+# - bash ./project-attachment/script/request-publish-canary.sh <package> [commit]
+#
+# Input (arguments)
+# - package: 패키지 짧은 이름 또는 전체 이름. 여러 개면 쉼표로 구분합니다.
+# - commit: 배포할 커밋. 없으면 실행 시점의 HEAD를 넘깁니다.
+#
+# Output (stdout)
+# - 성공 시 배포된 태그마다 배포 버전: @scope/pkg@version
 
 set -e
 

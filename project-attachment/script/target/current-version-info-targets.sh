@@ -1,11 +1,28 @@
 #!/bin/bash
-# 변경된 패키지 경로(stdin)마다 Lerna git 태그 형식(name@version) JSON manifest를 출력합니다.
+
+# 전달받은 패키지마다 name@version 과 절대 경로를 JSON 배열로 출력합니다.
 #
-# Usage:
-#   printf '%s\n' "$PATHS" | bash ./project-attachment/script/target/current-version-info-targets.sh
+# Requirement
+# - jq: package.json의 name, version을 읽고 JSON을 만듭니다.
 #
-# 출력: 한 줄 JSON 배열
-#   [{"tag":"@scope/pkg@1.0.0","package_path":"/abs/path/to/pkg"}, ...]
+# Usage
+# - printf '%s\n' "$PATHS" | bash ./project-attachment/script/target/current-version-info-targets.sh
+# - bash ./project-attachment/script/target/current-version-info-targets.sh [package-root ...]
+#
+# Input (arguments)
+# - package-root: 패키지 절대 경로. 없으면 stdin에서 한 줄에 하나씩 읽습니다.
+#
+# Input (stdin)
+# - 패키지 절대 경로. 인자가 있으면 읽지 않습니다.
+#
+# Output (stdout)
+# - 한 줄 JSON 배열. 대상이 없으면 []
+#   [{"tag":"@scope/pkg@1.0.0","package_path":"/abs/path/to/pkg"}]
+#
+# Return
+# - 0: 성공
+# - 1: package.json이 없거나 name/version을 읽지 못함
+# - 2: 인자와 stdin이 모두 없음
 
 set -e
 

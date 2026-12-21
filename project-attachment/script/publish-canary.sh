@@ -8,6 +8,9 @@
 # Input (arguments)
 # - package: 패키지 짧은 이름 또는 전체 이름
 # - branch: 버전 이름에 넣을 ref. 소문자로 바꾸고, 숫자·영문·- 외의 문자는 - 로 바꿉니다.
+#
+# Output (stdout)
+# - 성공 시 마지막 줄 publish-prerelease-result-tag=@scope/pkg@version
 
 set -e
 
