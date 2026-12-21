@@ -36,7 +36,7 @@ on:
         default: ""
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('publish-canary-{0}-{1}', github.ref, inputs.canary_package) || format('publish-{0}', github.ref) }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('publish.{0}:canary', github.ref_name) || format('publish.{0}:push', github.ref_name) }}
   cancel-in-progress: false
 
 jobs:
