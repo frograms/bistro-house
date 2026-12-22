@@ -3,7 +3,7 @@
 # 현재 브랜치의 canary 게시 워크플로를 실행합니다.
 #
 # Requirement
-# - gh: GitHub CLI 2.87.0 이상. 워크플로 실행, 관찰, 로그 조회에 사용합니다.
+# - gh: GitHub CLI. 워크플로 실행, 관찰, 로그 조회에 사용합니다.
 # - 브랜치가 origin에 푸시되어 있어야 합니다.
 #
 # Usage
@@ -77,10 +77,20 @@ else
   commit="$(git rev-parse HEAD)"
 fi
 
-# 새 런을 요청하고 주소를 받습니다.
-run_url="$(gh workflow run publish-canary.yml --ref "$branch" -f "package=${package_name}" -f "commit=${commit}")"
+# 새 런을 요청하고 이 요청의 런 번호와 주소를 받습니다.
+dispatch_fields="$(
+  gh api --method POST "repos/{owner}/{repo}/actions/workflows/publish-canary.yml/dispatches" \
+    -f ref="$branch" \
+    -f "inputs[package]=${package_name}" \
+    -f "inputs[commit]=${commit}" \
+    -F return_run_details=true \
+    --jq '"\(.workflow_run_id)\n\(.html_url)"'
+)"
 workflow_requested=1
-run_id="${run_url##*/}"
+run_id="${dispatch_fields%%$'\n'*}"
+run_url="${dispatch_fields#*$'\n'}"
+
+# 런 번호를 받지 못했으면 오류를 반환합니다.
 if [ -z "$run_id" ]; then
   echo "❌ 새 canary 워크플로 런 번호를 받지 못했습니다." >&2
   exit 1

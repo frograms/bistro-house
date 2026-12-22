@@ -37,12 +37,20 @@ jobs:
         run: |
           set -euo pipefail
 
-          # publish.yml 런을 요청하고 주소를 받는다.
-          run_url="$(gh workflow run publish.yml --ref "$REF_NAME" \
-            -f "canary=true" \
-            -f "canary_package=${PACKAGE_NAME}" \
-            -f "canary_commit=${COMMIT}")"
-          run_id="${run_url##*/}"
+          # publish.yml 런을 요청하고 이 요청의 런 번호와 주소를 받는다.
+          dispatch_fields="$(
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/dispatches" \
+              -f ref="$REF_NAME" \
+              -f "inputs[canary]=true" \
+              -f "inputs[canary_package]=${PACKAGE_NAME}" \
+              -f "inputs[canary_commit]=${COMMIT}" \
+              -F return_run_details=true \
+              --jq '"\(.workflow_run_id)\n\(.html_url)"'
+          )"
+          run_id="${dispatch_fields%%$'\n'*}"
+          run_url="${dispatch_fields#*$'\n'}"
+
+          # 런 번호를 받지 못했으면 오류를 반환한다.
           if [ -z "$run_id" ]; then
             echo "❌ publish.yml 런 번호를 받지 못했습니다." >&2
             exit 1
