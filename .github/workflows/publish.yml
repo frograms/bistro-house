@@ -313,6 +313,7 @@ jobs:
         with:
           commit: ${{ inputs.canary_commit }}
           branch: ${{ github.ref_name }}
+          checkout-paths: packages,apps,package.json,pnpm-lock.yaml,pnpm-workspace.yaml
 
       - name: Setup Environment
         uses: ./.github/actions/setup-action
