@@ -3,7 +3,7 @@
 # 현재 브랜치의 canary 게시 워크플로를 실행합니다.
 #
 # Requirement
-# - gh: GitHub CLI. 워크플로 실행, 관찰, 로그 조회에 사용합니다.
+# - gh: GitHub CLI 2.87.0 이상. 워크플로 실행, 관찰, 로그 조회에 사용합니다.
 # - 브랜치가 origin에 푸시되어 있어야 합니다.
 #
 # Usage
