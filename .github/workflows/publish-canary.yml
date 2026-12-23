@@ -39,18 +39,32 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 런 로그가 준비될 때까지 최대 5회 읽는다.
-          # 인자는 gh run view에 그대로 넘긴다. 예: --log, --log-failed
-          read_run_log() {
+          # 결과가 나올 때까지 명령을 다시 호출한다.
+          # 인자는 명령, 반복 횟수, 대기 초이다. 횟수 기본값 5, 대기 기본값 2.
+          retry() {
+            local command_name="$1"
+            local count="${2:-5}"
+            local delay="${3:-2}"
             local output=""
-            for _ in $(seq 1 5); do
-              output="$(gh run view "$run_id" "$@" 2>/dev/null || true)"
+            local i
+            for i in $(seq 1 "$count"); do
+              output="$("$command_name")"
               if [ -n "$output" ]; then
                 printf '%s\n' "$output"
                 return 0
               fi
-              sleep 2
+              sleep "$delay"
             done
+          }
+
+          # 실패 로그에서 잡, 스텝, 타임스탬프를 뺀 메시지를 읽는다.
+          read_failed_log() {
+            gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p' || true
+          }
+
+          # publish.yml 로그에서 배포 태그 줄을 읽는다.
+          read_published_tags() {
+            gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p' || true
           }
 
           # publish.yml 런을 요청하고 이 요청의 런 번호와 주소를 받는다.
@@ -80,12 +94,18 @@ jobs:
 
           # 런이 끝날 때까지 본다. 실패하면 실패 로그를 남기고 끝낸다.
           if ! gh run watch "$run_id" --exit-status; then
-            read_run_log --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+            failed_log="$(retry read_failed_log)"
+            if [ -n "$failed_log" ]; then
+              printf '%s\n' "$failed_log"
+            fi
             exit 1
           fi
 
           # publish.yml 로그의 배포 태그를 그대로 출력한다.
-          read_run_log --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
+          published="$(retry read_published_tags)"
+          if [ -n "$published" ]; then
+            printf '%s\n' "$published"
+          fi
 
       # 이 잡이 취소되면 실행 중인 publish.yml 런도 취소한다.
       - name: Cancel publish.yml (if cancelled)

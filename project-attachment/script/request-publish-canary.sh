@@ -40,18 +40,33 @@ on_interrupt() {
   exit 0
 }
 
-# 런 로그가 준비될 때까지 최대 5회 읽습니다.
-# 인자는 gh run view에 그대로 넘깁니다. 예: --log, --log-failed
-read_run_log() {
+# 결과가 나올 때까지 명령을 다시 호출합니다.
+# 인자는 명령, 반복 횟수, 대기 초입니다. 횟수 기본값 5, 대기 기본값 2.
+retry() {
+  local command_name="$1"
+  local count="${2:-5}"
+  local delay="${3:-2}"
   local output=""
-  for _ in $(seq 1 5); do
-    output="$(gh run view "$run_id" "$@" 2>/dev/null || true)"
+  local i
+  for i in $(seq 1 "$count"); do
+    output="$("$command_name")"
     if [ -n "$output" ]; then
       printf '%s\n' "$output"
       return 0
     fi
-    sleep 2
+    sleep "$delay"
   done
+}
+
+# 실패 로그에서 잡, 스텝, 타임스탬프를 뺀 메시지를 읽습니다.
+read_failed_log() {
+  gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p' || true
+}
+
+# 성공 로그에서 배포 태그를 읽습니다.
+# gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
+read_published_tags() {
+  gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true
 }
 
 trap 'on_interrupt' INT TERM
@@ -119,13 +134,15 @@ gh run watch "$run_id" --exit-status || watch_status=$?
 trap - INT TERM
 
 if [ "$watch_status" -ne 0 ]; then
-  read_run_log --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+  failed_log="$(retry read_failed_log)"
+  if [ -n "$failed_log" ]; then
+    printf '%s\n' "$failed_log"
+  fi
   exit "$watch_status"
 fi
 
 # 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
-# gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
-published="$(read_run_log --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true)"
+published="$(retry read_published_tags)"
 
 if [ -z "$published" ]; then
   echo "❌ 배포 버전을 로그에서 찾지 못했습니다." >&2
