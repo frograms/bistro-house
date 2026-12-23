@@ -39,6 +39,20 @@ jobs:
         run: |
           set -euo pipefail
 
+          # 런 로그가 준비될 때까지 최대 5회 읽는다.
+          # 인자는 gh run view에 그대로 넘긴다. 예: --log, --log-failed
+          read_run_log() {
+            local output=""
+            for _ in $(seq 1 5); do
+              output="$(gh run view "$run_id" "$@" 2>/dev/null || true)"
+              if [ -n "$output" ]; then
+                printf '%s\n' "$output"
+                return 0
+              fi
+              sleep 2
+            done
+          }
+
           # publish.yml 런을 요청하고 이 요청의 런 번호와 주소를 받는다.
           dispatch_fields="$(
             gh api --method POST "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/dispatches" \
@@ -66,12 +80,12 @@ jobs:
 
           # 런이 끝날 때까지 본다. 실패하면 실패 로그를 남기고 끝낸다.
           if ! gh run watch "$run_id" --exit-status; then
-            gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+            read_run_log --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
             exit 1
           fi
 
           # publish.yml 로그의 배포 태그를 그대로 출력한다.
-          gh run view "$run_id" --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
+          read_run_log --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
 
       # 이 잡이 취소되면 실행 중인 publish.yml 런도 취소한다.
       - name: Cancel publish.yml
