@@ -27,6 +27,8 @@ jobs:
     permissions:
       contents: read
       actions: write
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Dispatch publish.yml
         env:
