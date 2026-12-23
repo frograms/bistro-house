@@ -88,7 +88,7 @@ jobs:
           read_run_log --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
 
       # 이 잡이 취소되면 실행 중인 publish.yml 런도 취소한다.
-      - name: Cancel publish.yml
+      - name: Cancel publish.yml (if cancelled)
         if: cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
