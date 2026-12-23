@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  dispatch-publish:
+  publish-canary:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
