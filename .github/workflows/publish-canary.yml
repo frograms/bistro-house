@@ -64,8 +64,11 @@ jobs:
           # 관찰 전에 런 주소를 출력한다.
           echo "publish.yml 런: $run_url"
 
-          # 런이 끝날 때까지 본다.
-          gh run watch "$run_id" --exit-status
+          # 런이 끝날 때까지 본다. 실패하면 실패 로그를 남기고 끝낸다.
+          if ! gh run watch "$run_id" --exit-status; then
+            gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+            exit 1
+          fi
 
           # publish.yml 로그의 배포 태그를 그대로 출력한다.
           gh run view "$run_id" --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
