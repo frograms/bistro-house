@@ -40,6 +40,20 @@ on_interrupt() {
   exit 0
 }
 
+# 런 로그가 준비될 때까지 최대 5회 읽습니다.
+# 인자는 gh run view에 그대로 넘깁니다. 예: --log, --log-failed
+read_run_log() {
+  local output=""
+  for _ in $(seq 1 5); do
+    output="$(gh run view "$run_id" "$@" 2>/dev/null || true)"
+    if [ -n "$output" ]; then
+      printf '%s\n' "$output"
+      return 0
+    fi
+    sleep 2
+  done
+}
+
 trap 'on_interrupt' INT TERM
 
 if [ -z "$package_name" ]; then
@@ -105,20 +119,13 @@ gh run watch "$run_id" --exit-status || watch_status=$?
 trap - INT TERM
 
 if [ "$watch_status" -ne 0 ]; then
-  gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+  read_run_log --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
   exit "$watch_status"
 fi
 
 # 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
-published=""
-for _ in $(seq 1 5); do
-  # gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
-  published="$(gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true)"
-  if [ -n "$published" ]; then
-    break
-  fi
-  sleep 2
-done
+# gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
+published="$(read_run_log --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true)"
 
 if [ -z "$published" ]; then
   echo "❌ 배포 버전을 로그에서 찾지 못했습니다." >&2
