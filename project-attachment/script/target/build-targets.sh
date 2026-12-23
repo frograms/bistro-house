@@ -1,12 +1,22 @@
 #!/bin/bash
-# 변경된 패키지에 build 를 실행합니다.
-# 해당 패키지에 다음 스크립트가 구현되어 있어야 합니다.
-# - build
+
+# 전달받은 패키지에 build를 실행합니다.
+# 각 패키지 package.json에 build 스크립트가 있어야 합니다.
 #
-# Usage:
-#   .../build-targets.sh [package-root ...]
-#   bash ./project-attachment/script/get-changed-targets-by-latest.sh | bash ./project-attachment/script/target/build-targets.sh
-#   printf '%s\n' ... | .../build-targets.sh
+# Usage
+# - bash ./project-attachment/script/target/build-targets.sh [package-root ...]
+# - bash ./project-attachment/script/get-changed-targets-by-latest.sh | bash ./project-attachment/script/target/build-targets.sh
+#
+# Input (arguments)
+# - package-root: 패키지 절대 경로. 없으면 stdin에서 한 줄에 하나씩 읽습니다.
+#
+# Input (stdin)
+# - 패키지 절대 경로. 인자가 있으면 읽지 않습니다.
+#
+# Return
+# - 0: 성공, 또는 대상이 비어 있음
+# - 1: build 스크립트 없음, 또는 빌드 실패
+# - 2: 인자와 stdin이 모두 없음
 
 set -e
 

@@ -1,22 +1,18 @@
 #!/bin/bash
 
-# @watcha-authentic/* 패키지를 prerelease 채널로 배포합니다.
+# 패키지를 prerelease 채널로 배포합니다.
 #
 # Usage
-# - bash ./project-attachment/script/publish-prerelease.sh <channel> <package> [auth] <cleanup>
+# - bash ./project-attachment/script/publish-prerelease.sh <channel> <package> <version> <cleanup>
 #
-# Arguments
-# - channel: canary | patch
-#   - canary → {version}-canary.{branch}.{n}, dist-tag canary
-#   - patch  → {version}-patch.{n}, dist-tag patch
+# Input (arguments)
+# - channel: canary | patch. dist-tag 로 사용합니다.
 # - package: 패키지 짧은 이름 또는 전체 이름
-# - auth: login(기본) | npm-oidc
-#   - login: npm login 세션으로 인증
-#   - npm-oidc: npm Trusted Publishing/OIDC 인증
+# - version: 게시할 시맨틱 버전
 # - cleanup: true | false
 #   - true면 EXIT 시 이 스크립트에서 수정한 내용을 복원합니다.
 #
-# Options
+# Input (variables)
 # - NPM_PUBLISH_USERCONFIG: npm publish 에 사용할 userconfig(.npmrc) 경로
 # - NPM_PUBLISH_ACCESS: npm publish --access 값 (예: public)
 #
@@ -24,7 +20,8 @@
 #   - workspace: 의존성 치환
 #   - publishConfig 오버레이 (exports 등). npm publish 는 이 필드를 적용하지 않음
 #
-# 성공 시 마지막 줄 publish-prerelease-result-tag=@scope/pkg@version (태그 결과 grep용)
+# Output (stdout)
+# - 성공 시 마지막 줄 publish-prerelease-result-tag=@scope/pkg@version (태그 결과 grep용)
 
 set -e
 
@@ -32,7 +29,6 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root_dir="$(cd "$script_dir/../.." && pwd)"
 
 channel=""
-npm_auth="login"
 cleanup_on=""
 
 full_package_name=""
@@ -47,26 +43,24 @@ cleanup_pending=0
 backup_paths=()
 backup_files=()
 
+# 공통함수를 불러옵니다.
+source "$script_dir/prerelease-utils.sh"
+
 # --- usage ---
 
 usage() {
   echo "사용법:"
-  echo "  bash ./project-attachment/script/publish-prerelease.sh <channel> <package> [auth] <cleanup>"
+  echo "  bash ./project-attachment/script/publish-prerelease.sh <channel> <package> <version> <cleanup>"
   echo ""
-  echo "  <auth>     npm 인증 방식 (생략 시 login)"
-  echo "    login    npm login 후 whoami 로 확인"
-  echo "    npm-oidc npm OIDC(Trusted Publishing) 자동 인증"
-  echo ""
-  echo "  <cleanup>  true | false (필수 — 래퍼 publish-canary/patch 가 전달)"
+  echo "  <version>  게시할 시맨틱 버전 (필수)"
+  echo "  <cleanup>  true | false (필수)"
   echo "    true     EXIT 시 이 스크립트에서 수정한 내용을 복원"
   echo "    false    EXIT 복원 없음"
   echo ""
-  echo "  <channel>  canary | patch"
-  echo "    canary  {version}-canary.{branch}.{n}"
-  echo "    patch   {version}-patch.{n}"
+  echo "  <channel>  canary | patch. dist-tag 로 사용합니다."
   echo ""
   echo "  <package>  패키지 짧은 이름 또는 전체 이름"
-  echo "             예: react-slider, @watcha-authentic/react-a11y"
+  echo "             예: example-package, @scope/example-package"
   echo ""
   echo "packages/ 아래 배포 가능한 패키지:"
   for dir in "$root_dir"/packages/*/; do
@@ -89,56 +83,13 @@ validate_channel() {
   esac
 }
 
-resolve_package() {
-  local package_arg="$1"
-
-  if [ -z "$package_arg" ]; then
-    echo "❌ 오류: 패키지 이름이 필요합니다."
-    echo ""
-    usage
-    return 1
-  fi
-
-  if [[ "$package_arg" == @* ]]; then
-    full_package_name="$package_arg"
-    short_name="${package_arg#@watcha-authentic/}"
-    if [ "$short_name" = "$package_arg" ]; then
-      echo "❌ 오류: @watcha-authentic/* 스코프 패키지만 지원합니다."
-      echo "   입력값: $package_arg"
-      return 1
-    fi
-  else
-    short_name="$package_arg"
-    full_package_name="@watcha-authentic/${short_name}"
-  fi
-
-  package_dir="packages/${short_name}"
-  package_json="${package_dir}/package.json"
-
-  if [ ! -f "$root_dir/$package_json" ]; then
-    echo "❌ 오류: ${package_dir} 에서 패키지를 찾을 수 없습니다."
-    echo ""
-    usage
-    return 1
-  fi
-
-  local actual_name
-  actual_name=$(node -p "require('./${package_json}').name")
-  if [ "$actual_name" != "$full_package_name" ]; then
-    echo "❌ 오류: package.json의 name이 일치하지 않습니다."
-    echo "   기대값: $full_package_name"
-    echo "   실제값: $actual_name"
-    return 1
-  fi
-
+validate_package_build() {
   local has_build
-  has_build=$(node -p "require('./${package_json}').scripts?.build ? 'yes' : 'no'")
+  has_build=$(node -p "require('$root_dir/$package_json').scripts?.build ? 'yes' : 'no'")
   if [ "$has_build" != "yes" ]; then
     echo "❌ 오류: ${full_package_name} 의 package.json에 build 스크립트가 없습니다."
     return 1
   fi
-
-  current_version=$(node -p "require('./${package_json}').version")
   return 0
 }
 
@@ -157,117 +108,16 @@ validate_git_clean() {
   return 0
 }
 
-verify_npm_auth() {
-  case "$npm_auth" in
-    npm-oidc)
-      echo "registry.npmjs.org — npm OIDC(Trusted Publishing)로 자동 인증합니다."
-      ;;
-    login)
-      echo "registry.npmjs.org 에 배포합니다 (npm login 필요)"
-      if ! npm whoami >/dev/null 2>&1; then
-        echo "❌ npm에 로그인되어 있지 않습니다."
-        echo "   먼저 npm login을 실행한 뒤 다시 시도하세요."
-        return 1
-      fi
-      echo "👤 npm 계정: $(npm whoami)"
-      ;;
-    *)
-      echo "❌ 알 수 없는 auth: ${npm_auth} (login | npm-oidc)"
-      return 1
-      ;;
-  esac
-}
-
 validate() {
   local package_arg="$1"
 
-  resolve_package "$package_arg" || return 1
-  validate_git_clean || return 1
-  verify_npm_auth || return 1
+  resolve_package "$root_dir" "$package_arg" || return $?
+
+  validate_package_build || return $?
+  validate_git_clean || return $?
 
   echo "📝 현재 버전 (package.json): $current_version"
-  publish_version=$(resolve_publish_version "$current_version" "$full_package_name") || return 1
-  if [ -z "$publish_version" ]; then
-    echo "❌ 오류: 배포 버전을 결정하지 못했습니다."
-    return 1
-  fi
   echo "🏷️  배포 버전: $publish_version (dist-tag: ${channel})"
-}
-
-# --- version resolution ---
-
-# latest 태그가 없으면 npm view versions 가 비므로, 이번 채널 태그로 조회한다.
-fetch_npm_versions_json() {
-  local package_name="$1"
-  local json
-
-  json=$(npm view "$package_name" versions --json --tag "$channel" 2>/dev/null) || json="null"
-  if [ -z "$json" ] || [ "$json" = "null" ]; then
-    echo "[]"
-  else
-    echo "$json"
-  fi
-}
-
-next_prerelease_index_for_prefix() {
-  local versions_json="$1"
-  local version_prefix="$2"
-
-  if ! command -v jq >/dev/null 2>&1; then
-    echo "❌ 오류: 다음 prerelease 번호 계산에 jq 가 필요합니다." >&2
-    return 1
-  fi
-
-  echo "$versions_json" | jq -r --arg prefix "$version_prefix" '
-    (if type == "string" then [.] elif type == "array" then . else [] end)
-    | map(select(type == "string" and startswith($prefix)))
-    | map(ltrimstr($prefix) | select(test("^[0-9]+$")) | tonumber)
-    | if length == 0 then 0 else (max + 1) end
-  '
-}
-
-resolve_canary_version() {
-  local base_version="$1"
-  local package_name="$2"
-  local branch_name
-  local version_prefix
-  local versions_json
-  local next_canary_num
-
-  branch_name=$(git branch --show-current | tr '[:upper:]' '[:lower:]' | tr '/' '-')
-  if [ -z "$branch_name" ]; then
-    echo "❌ 오류: 현재 브랜치 이름을 확인할 수 없습니다." >&2
-    return 1
-  fi
-  echo "🌿 브랜치: $branch_name" >&2
-
-  echo "🔍 기존 canary 버전을 조회합니다..." >&2
-  version_prefix="${base_version}-canary.${branch_name}."
-  versions_json=$(fetch_npm_versions_json "$package_name")
-  next_canary_num=$(next_prerelease_index_for_prefix "$versions_json" "$version_prefix") || return 1
-  echo "🏷️  canary #${next_canary_num}" >&2
-  echo "${base_version}-canary.${branch_name}.${next_canary_num}"
-}
-
-resolve_patch_version() {
-  local base_version="$1"
-  local package_name="$2"
-  local version_prefix="${base_version}-patch."
-  local versions_json
-  local next_patch_num
-
-  echo "🔍 기존 patch 버전을 조회합니다..." >&2
-  versions_json=$(fetch_npm_versions_json "$package_name")
-  next_patch_num=$(next_prerelease_index_for_prefix "$versions_json" "$version_prefix") || return 1
-  echo "🏷️  patch #${next_patch_num}" >&2
-  echo "${version_prefix}${next_patch_num}"
-}
-
-resolve_publish_version() {
-  case "$channel" in
-    canary) resolve_canary_version "$1" "$2" ;;
-    patch) resolve_patch_version "$1" "$2" ;;
-  esac
 }
 
 # --- build & publish ---
@@ -386,11 +236,11 @@ run() {
 
   cd "$root_dir"
 
-  validate_channel || return 1
-  validate "$package_arg" || return 1
+  validate_channel || return $?
+  validate "$package_arg" || return $?
 
   echo "🔥 ${full_package_name} — channel: ${channel}"
-  run_validate_targets || return 1
+  run_validate_targets || return $?
   build_package
   publish_package
 
@@ -406,7 +256,7 @@ trap cleanup EXIT
 
 channel="${1:-}"
 package_name="${2:-}"
-npm_auth="${3:-login}"
+publish_version="${3:-}"
 cleanup_on="${4:-}"
 
 if [ "$channel" = "-h" ] || [ "$channel" = "--help" ]; then
@@ -419,8 +269,8 @@ if [ "$package_name" = "-h" ] || [ "$package_name" = "--help" ]; then
   exit 0
 fi
 
-if [ -z "$channel" ] || [ -z "$package_name" ]; then
-  echo "❌ 오류: channel 과 package 인자가 필요합니다."
+if [ -z "$channel" ] || [ -z "$package_name" ] || [ -z "$publish_version" ]; then
+  echo "❌ 오류: channel, package, version 인자가 필요합니다."
   echo ""
   usage
   exit 1

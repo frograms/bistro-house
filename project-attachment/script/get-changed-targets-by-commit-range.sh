@@ -1,9 +1,16 @@
 #!/bin/bash
-# 두 ref 사이 diff 에서 수정된 packages/* 경로(절대 경로)를 한 줄에 하나씩 출력합니다.
+
+# 두 ref 사이 diff에서 수정된 packages/* 절대 경로를 한 줄에 하나씩 출력합니다.
 #
-# Usage: bash get-changed-targets-by-commit-range.sh <base-sha> <head-sha>
+# Usage
+# - bash ./project-attachment/script/get-changed-targets-by-commit-range.sh <base-sha> <head-sha>
 #
-# 출력 예 (변경된 패키지마다 1줄, 절대 경로):
+# Input (arguments)
+# - base-sha: 비교 시작 ref
+# - head-sha: 비교 끝 ref
+#
+# Output (stdout)
+# - 변경된 패키지마다 절대 경로 한 줄
 #   {workspace-path}/packages/<name>
 
 set +e

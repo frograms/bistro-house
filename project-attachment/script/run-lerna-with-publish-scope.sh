@@ -1,14 +1,22 @@
 #!/bin/bash
-# lerna-publish-scope.txt 가 있으면 --scope 를 붙여 pnpm lerna 를 실행합니다.
+
+# lerna-publish-scope.txt가 있으면 --scope를 붙여 pnpm lerna를 실행합니다.
 #
-# Usage:
-#   bash run-lerna-with-publish-scope.sh changed --parseable
-#   bash run-lerna-with-publish-scope.sh publish --yes --conventional-commits --no-push
+# Usage
+# - bash ./project-attachment/script/run-lerna-with-publish-scope.sh changed --parseable
+# - bash ./project-attachment/script/run-lerna-with-publish-scope.sh publish --yes --conventional-commits --no-push
 #
-# lerna-publish-scope.txt (repo root, optional):
-#   - npm package name 한 줄에 하나 (lerna list name 과 동일, 예: @watcha-authentic/eslint-config)
-#   - lerna list 에 없는 줄 → exit 1
-#   - 빈 파일·파일 없음 → scope 없이 실행
+# Input (arguments)
+# - lerna 하위 명령과 옵션. 그대로 pnpm lerna에 넘깁니다.
+#
+# Input (files)
+# - lerna-publish-scope.txt: 저장소 루트. 없어도 됩니다.
+#   - npm package name을 한 줄에 하나 적습니다. 예: @watcha-authentic/eslint-config
+#   - lerna list에 없는 줄이면 종료 코드 1
+#   - 빈 파일이거나 없으면 scope 없이 실행합니다.
+#
+# Output (stdout)
+# - pnpm lerna의 stdout. changed --parseable이면 패키지 경로
 
 set -e
 

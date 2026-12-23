@@ -2,12 +2,22 @@
 
 # bistro-house용 create-package preset.
 #
-# 사용: bash ./project-attachment/script/add-package.sh <type> <project-name> <project-description> [options...]
-# 예: pnpm add-package lib my-pkg "패키지 설명"
-#     pnpm add-package lib my-pkg "패키지 설명" --without-install
+# Usage
+# - bash ./project-attachment/script/add-package.sh <type> <project-name> <project-description> [options...]
+# - bash ./project-attachment/script/add-package.sh lib my-pkg "패키지 설명"
+# - bash ./project-attachment/script/add-package.sh lib my-pkg "패키지 설명" --without-install
 #
-# 고정: author, can-publish, dest-dir(=packages/<name>), license (mit), license-holder, project-git-url, project-organization, project-homepage, --yes
-# 4번째 인자부터 create-package에 그대로 전달.
+# Input (arguments)
+# - type: lib | react | react-vite
+# - project-name: 패키지 폴더 이름
+# - project-description: 패키지 설명
+# - options: 네 번째 인자부터 create-package에 그대로 전달합니다.
+#
+# 고정 옵션
+# - author, can-publish, dest-dir(=packages/<name>), license (mit), license-holder, project-git-url, project-organization, project-homepage, --yes
+#
+# Return
+# - 1: 인자가 3개보다 적음
 
 set -e
 

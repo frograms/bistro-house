@@ -1,13 +1,16 @@
 #!/bin/bash
-# 지정한 커밋에서 수정된 packages/* 경로(절대 경로)를 한 줄에 하나씩 출력합니다.
+
+# 지정한 커밋에서 수정된 packages/* 절대 경로를 한 줄에 하나씩 출력합니다.
 #
-# Usage: bash get-changed-targets-by-commit.sh [commit-sha]
-#   commit-sha  분석할 커밋 (기본값: HEAD)
+# Usage
+# - bash ./project-attachment/script/get-changed-targets-by-commit.sh [commit-sha]
 #
-# 출력 예 (해당 커밋에서 바뀐 패키지마다 1줄, 절대 경로):
+# Input (arguments)
+# - commit-sha: 분석할 커밋. 없으면 HEAD
+#
+# Output (stdout)
+# - 해당 커밋에서 바뀐 패키지마다 절대 경로 한 줄
 #   {workspace-path}/packages/<name>
-#   {workspace-path}/packages/<name>
-#   ...
 
 set +e
 

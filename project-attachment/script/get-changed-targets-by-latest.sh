@@ -1,9 +1,12 @@
 #!/bin/bash
-# latest(Lerna-Lite `lerna changed`) 기준으로 변경된 packages/* 경로(절대 경로)를 한 줄에 하나씩 출력합니다.
+
+# latest(Lerna-Lite lerna changed) 기준으로 변경된 packages/* 절대 경로를 한 줄에 하나씩 출력합니다.
 #
-# Usage: bash get-changed-targets-by-latest.sh
+# Usage
+# - bash ./project-attachment/script/get-changed-targets-by-latest.sh
 #
-# 출력 예 (변경된 패키지마다 1줄, 절대 경로):
+# Output (stdout)
+# - 변경된 패키지마다 절대 경로 한 줄
 #   {workspace-path}/packages/<name>
 
 set +e

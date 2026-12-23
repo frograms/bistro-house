@@ -1,11 +1,16 @@
 # master·patch/** push 시 preflight에서 잡힌 변경 패키지를 검증한 뒤 npm에 배포한다.
+# 푸시는 브랜치로 배포 종류를 정한다. master는 latest, patch/** 는 patch다.
+# 브랜치로 정할 수 없으면 실패한다.
+# workflow_dispatch는 canary가 true일 때 publish-canary 잡만 실행한다. canary, canary_package, canary_commit을 받는다.
+# canary 수동 실행은 publish-canary.yml이 이 워크플로를 호출한다. npm publish는 이 파일에서 실행된다.
+# canary_commit이 있으면 그 커밋을, 없으면 브랜치 끝을 배포한다. 버전 이름은 브랜치다.
+# 푸시 흐름: preflight → validate → publish-latest | publish-patch
+# 카나리 흐름: publish-canary
 #
-# on: push — master (latest), patch/** (patch dist-tag)
-# 흐름: preflight → validate → publish-latest | publish-patch
-#
-# preflight — publish_type (latest | patch | none), changed_packages
+# preflight — publish_type (latest | patch | none), changed_packages, publish_scope
 # validate  — changed_packages → validate-targets.sh
-# publish-* — needs validate, publish_type에 따라 latest(Lerna+Release) 또는 patch
+# publish-latest | publish-patch — needs validate, publish_type에 따라 latest(Lerna+Release), patch
+# publish-canary — 대상 결정, validate, npm publish. 인증은 npm OIDC다.
 name: Publish Packages
 
 on:
@@ -13,21 +18,37 @@ on:
     branches:
       - master
       - "patch/**"
+  workflow_dispatch:
+    inputs:
+      canary:
+        description: 카나리 배포입니다. true일 때만 publish-canary 잡이 실행됩니다.
+        required: true
+        type: boolean
+      canary_package:
+        description: 카나리로 배포할 패키지입니다. 짧은 이름 또는 @watcha-authentic/이름이고, 여러 개면 쉼표로 구분합니다. 비우면 그 커밋의 변경 패키지를 구합니다.
+        required: false
+        type: string
+        default: ""
+      canary_commit:
+        description: 카나리로 배포할 커밋입니다. 비우면 브랜치 끝입니다. 실행 브랜치에 포함된 커밋이어야 합니다.
+        required: false
+        type: string
+        default: ""
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('publish.{0}:canary', github.ref_name) || format('publish.{0}:push', github.ref_name) }}
   cancel-in-progress: false
 
 jobs:
   preflight:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       publish_type: ${{ steps.preflight.outputs.publish_type }}
       changed_packages: ${{ steps.preflight.outputs.changed_packages }}
-    env:
-      BRANCH_PUBLISH_TYPE: ${{ github.ref == 'refs/heads/master' && 'latest' || 'patch' }}
+      publish_scope: ${{ steps.preflight.outputs.publish_scope }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -39,29 +60,51 @@ jobs:
         with:
           enable-turbo-cache: false
 
-      - name: Resolve publish targets
-        id: preflight
+      - name: Resolve publish type
+        id: publish-type
         run: |
-          case "$BRANCH_PUBLISH_TYPE" in
-            latest)
-              CHANGED_PACKAGES=$(bash ./project-attachment/script/get-changed-targets-by-latest.sh)
-              ;;
-            patch)
-              CHANGED_PACKAGES=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh "${{ github.sha }}")
-              ;;
+          # 브랜치로 배포 종류를 정한다.
+          case "$GITHUB_REF" in
+            refs/heads/master) publish_type=latest ;;
+            refs/heads/patch/*) publish_type=patch ;;
             *)
-              echo "❌ 지원하지 않는 BRANCH_PUBLISH_TYPE: $BRANCH_PUBLISH_TYPE" >&2
+              echo "❌ 브랜치 기준으로 배포 종류를 정할 수 없습니다: $GITHUB_REF" >&2
               exit 1
               ;;
           esac
 
-          if [ -z "$CHANGED_PACKAGES" ]; then
+          # export publish_type
+          echo "publish_type=$publish_type" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve publish targets
+        id: preflight
+        env:
+          PUBLISH_TYPE: ${{ steps.publish-type.outputs.publish_type }}
+        run: |
+          publish_type="$PUBLISH_TYPE"
+          package_path=""
+          scope_name=""
+
+          case "$publish_type" in
+            latest)
+              package_path=$(bash ./project-attachment/script/get-changed-targets-by-latest.sh)
+              ;;
+            patch)
+              package_path=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh)
+              ;;
+            *)
+              echo "❌ 지원하지 않는 publish_type: $publish_type" >&2
+              exit 1
+              ;;
+          esac
+
+          if [ -z "$package_path" ]; then
             resolve_publish_type=none
             echo "배포 대상 패키지가 없습니다."
           else
-            resolve_publish_type=$BRANCH_PUBLISH_TYPE
+            resolve_publish_type=$publish_type
             echo "변경 패키지:"
-            echo "$CHANGED_PACKAGES"
+            echo "$package_path"
           fi
 
           # export publish_type
@@ -69,13 +112,19 @@ jobs:
           # export changed_packages
           {
             echo "changed_packages<<EOF"
-            echo "$CHANGED_PACKAGES"
+            echo "$package_path"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          # export publish_scope
+          {
+            echo "publish_scope<<EOF"
+            echo "$scope_name"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
   validate:
     needs: preflight
-    if: needs.preflight.outputs.publish_type != 'none'
+    if: success() && needs.preflight.outputs.publish_type != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -84,6 +133,7 @@ jobs:
     outputs:
       publish_type: ${{ needs.preflight.outputs.publish_type }}
       changed_packages: ${{ needs.preflight.outputs.changed_packages }}
+      publish_scope: ${{ needs.preflight.outputs.publish_scope }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -100,7 +150,7 @@ jobs:
 
   publish-latest:
     needs: validate
-    if: needs.validate.outputs.publish_type == 'latest'
+    if: success() && needs.validate.outputs.publish_type == 'latest'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -134,6 +184,12 @@ jobs:
           printf '%s\n' '${{ needs.validate.outputs.changed_packages }}' \
             | bash ./project-attachment/script/target/build-targets.sh
 
+      - name: Write lerna publish scope
+        if: needs.validate.outputs.publish_scope != ''
+        env:
+          PUBLISH_SCOPE: ${{ needs.validate.outputs.publish_scope }}
+        run: printf '%s\n' "$PUBLISH_SCOPE" > lerna-publish-scope.txt
+
       - name: Run Lerna-Lite publish (no push)
         run: |
           bash ./project-attachment/script/run-lerna-with-publish-scope.sh \
@@ -147,7 +203,7 @@ jobs:
 
       - name: Sync lockfile into release commit
         run: |
-          mapfile -t RELEASE_TAGS < <(git tag --points-at HEAD)
+          mapfile -t release_tags < <(git tag --points-at HEAD)
 
           # lerna-publish-scope 파일이 있으면 삭제 합니다
           git rm -f lerna-publish-scope.txt 2>/dev/null || true
@@ -164,13 +220,17 @@ jobs:
           # HEAD 를 staged 항목들을 더해 수정 합니다.
           git commit --amend --no-edit
           # amend 로 HEAD 해쉬가 변경 되었으므로 태그를 새로운 HEAD에 이동합니다
-          for tag in "${RELEASE_TAGS[@]}"; do
+          for tag in "${release_tags[@]}"; do
             git tag -fa "$tag" -m "$tag"
           done
 
       - name: Push commit and tags
         run: |
-          git push origin "$GITHUB_REF_NAME"
+          if git symbolic-ref -q HEAD >/dev/null; then
+            git push origin "$GITHUB_REF_NAME"
+          else
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
           git push origin --tags
 
       - name: Create GitHub releases
@@ -180,7 +240,7 @@ jobs:
 
   publish-patch:
     needs: validate
-    if: needs.validate.outputs.publish_type == 'patch'
+    if: success() && needs.validate.outputs.publish_type == 'patch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -211,20 +271,20 @@ jobs:
 
       - name: Run patch publish (with build)
         run: |
-          CHANGED_PACKAGES='${{ needs.validate.outputs.changed_packages }}'
-          while IFS= read -r PACKAGE_PATH; do
-            [ -z "$PACKAGE_PATH" ] && continue
-            PACKAGE_SHORT=$(basename "$PACKAGE_PATH")
-            echo "📦 patch 배포: $PACKAGE_SHORT"
-            OUTPUT=$(bash ./project-attachment/script/publish-patch.sh "$PACKAGE_SHORT" npm-oidc 2>&1 | tee /dev/stderr)
-            TAG=$(echo "$OUTPUT" | grep '^publish-prerelease-result-tag=' | tail -1 | cut -d= -f2-)
-            if [ -z "$TAG" ]; then
+          package_path='${{ needs.validate.outputs.changed_packages }}'
+          while IFS= read -r package_path; do
+            [ -z "$package_path" ] && continue
+            package_short=$(basename "$package_path")
+            echo "📦 patch 배포: $package_short"
+            output=$(bash ./project-attachment/script/publish-patch.sh "$package_short" 2>&1 | tee /dev/stderr)
+            tag=$(echo "$output" | grep '^publish-prerelease-result-tag=' | tail -1 | cut -d= -f2-)
+            if [ -z "$tag" ]; then
               echo "❌ 태그 결과를 찾지 못했습니다 (publish-prerelease-result-tag 결과를 반환받지 못했습니다)."
               exit 1
             fi
-            git tag "$TAG"
-            echo "🏷️  git tag: $TAG"
-          done <<< "$CHANGED_PACKAGES"
+            git tag "$tag"
+            echo "🏷️  git tag: $tag"
+          done <<< "$package_path"
 
       - name: Push tags
         run: git push origin --tags
@@ -233,3 +293,94 @@ jobs:
         uses: ./.github/actions/create-package-releases-action
         with:
           changed_packages: ${{ needs.validate.outputs.changed_packages }}
+
+  publish-canary:
+    if: github.event_name == 'workflow_dispatch' && inputs.canary == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Checkout commit on branch
+        if: inputs.canary_commit != ''
+        uses: frograms/watcha-github-actions/actions/git/checkout-commit-on-branch@main
+        with:
+          commit: ${{ inputs.canary_commit }}
+          branch: ${{ github.ref_name }}
+          checkout-paths: packages,apps,package.json,pnpm-lock.yaml,pnpm-workspace.yaml
+
+      - name: Setup Environment
+        uses: ./.github/actions/setup-action
+        with:
+          enable-turbo-cache: false
+
+      - name: Resolve canary targets
+        id: targets
+        env:
+          INPUT_CANARY_PACKAGE: ${{ inputs.canary_package }}
+          INPUT_CANARY_COMMIT: ${{ inputs.canary_commit }}
+        run: |
+          package_path=""
+
+          # 카나리로 입력한 패키지를 배포 대상으로 쓴다.
+          if [ -n "${INPUT_CANARY_PACKAGE:-}" ]; then
+            source ./project-attachment/script/prerelease-utils.sh
+            package_paths=()
+            # 쉼표로 나눈 이름마다 경로를 구한다.
+            IFS=',' read -ra package_names <<< "$INPUT_CANARY_PACKAGE"
+            for raw_package_name in "${package_names[@]}"; do
+              read -r package_name <<< "$raw_package_name"
+              [ -z "$package_name" ] && continue
+              resolve_package "$GITHUB_WORKSPACE" "$package_name" || exit $?
+              package_paths+=("$(cd "$package_dir" && pwd)")
+            done
+            if [ ${#package_paths[@]} -eq 0 ]; then
+              echo "❌ 패키지 이름이 없습니다." >&2
+              exit 1
+            fi
+            package_path=$(printf '%s\n' "${package_paths[@]}")
+          # 입력이 없으면 변경된 패키지를 구한다.
+          else
+            package_path=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh "${INPUT_CANARY_COMMIT:-}")
+          fi
+
+          if [ -z "$package_path" ]; then
+            echo "배포 대상 패키지가 없습니다."
+            echo "has_targets=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "변경 패키지:"
+          echo "$package_path"
+          echo "has_targets=true" >> "$GITHUB_OUTPUT"
+          # export package_path
+          {
+            echo "package_path<<EOF"
+            echo "$package_path"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Validate changed packages
+        if: steps.targets.outputs.has_targets == 'true'
+        run: |
+          printf '%s\n' '${{ steps.targets.outputs.package_path }}' \
+            | bash ./project-attachment/script/target/validate-targets.sh
+
+      - name: Run canary publish
+        if: steps.targets.outputs.has_targets == 'true'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          package_path='${{ steps.targets.outputs.package_path }}'
+          while IFS= read -r package_path; do
+            [ -z "$package_path" ] && continue
+            package_short=$(basename "$package_path")
+            echo "📦 canary 배포: $package_short"
+            bash ./project-attachment/script/publish-canary.sh "$package_short" "$REF_NAME"
+          done <<< "$package_path"
