@@ -309,7 +309,7 @@ jobs:
 
       - name: Checkout commit on branch
         if: inputs.canary_commit != ''
-        uses: frograms/watcha-github-actions/actions/git/checkout-commit-on-branch@main
+        uses: ./.github/actions/git/checkout-commit-on-branch
         with:
           commit: ${{ inputs.canary_commit }}
           branch: ${{ github.ref_name }}

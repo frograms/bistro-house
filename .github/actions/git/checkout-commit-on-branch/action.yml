@@ -1,0 +1,61 @@
+# 지정한 커밋이 브랜치에 있으면 그 커밋을 체크아웃합니다.
+#
+# - 워크스페이스는 이미 git checkout이어야 합니다.
+# - shallow clone이면 그 브랜치 이력을 가져온 뒤 확인합니다.
+# - commit이 origin/<branch>에 없으면 실패합니다.
+# - checkout-paths가 있으면 쉼표로 구분한 그 경로만 지정 커밋에서 가져오고, 비우면 커밋 전체를 체크아웃합니다.
+
+name: Checkout commit on branch
+description: 지정한 커밋이 브랜치에 있으면 그 커밋을 체크아웃합니다.
+
+inputs:
+  commit:
+    description: 체크아웃할 커밋.
+    required: true
+  branch:
+    description: 커밋이 포함돼야 하는 브랜치 이름.
+    required: true
+  checkout-paths:
+    description: 지정 커밋에서 가져올 경로. 쉼표로 구분합니다. 비우면 커밋 전체를 체크아웃합니다.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout commit on branch
+      shell: bash
+      env:
+        COMMIT: ${{ inputs.commit }}
+        BRANCH: ${{ inputs.branch }}
+        CHECKOUT_PATHS: ${{ inputs.checkout-paths }}
+      run: |
+        set -euo pipefail
+
+        # shallow clone은 이력이 부족해서 그 브랜치 이력을 가져옵니다.
+        if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+          git fetch --no-tags --unshallow origin \
+            "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+        fi
+
+        if ! git merge-base --is-ancestor "$COMMIT" "origin/$BRANCH"; then
+          echo "❌ $COMMIT 은 origin/$BRANCH 에 없습니다." >&2
+          exit 1
+        fi
+
+        if [ -z "$CHECKOUT_PATHS" ]; then
+          # 브랜치 끝이 아닌 그 커밋을 작업 트리로 둡니다.
+          git checkout --detach "$COMMIT"
+        else
+          # 지정 커밋에서 특정 경로만 체크아웃합니다.
+          # checkout-paths를 쉼표로 나누고 앞뒤 공백을 지운 뒤 배열에 넣습니다.
+          paths=()
+          IFS=',' read -ra raw_paths <<< "$CHECKOUT_PATHS"
+          for raw_path in "${raw_paths[@]}"; do
+            read -r path <<< "$raw_path"
+            paths+=("$path")
+          done
+
+          # 지정 경로를 그 커밋과 같게 맞춥니다. 그 커밋에 없는 추적 파일은 지웁니다.
+          git restore --source="$COMMIT" --staged --worktree -- "${paths[@]}"
+        fi
