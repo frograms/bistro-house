@@ -66,7 +66,7 @@ jobs:
           gh run watch "$run_id" --exit-status
 
           # publish.yml 로그의 배포 태그를 그대로 출력한다.
-          gh run view "$run_id" --log | sed -n 's/.*publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
+          gh run view "$run_id" --log | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=/publish-prerelease-result-tag=/p'
 
       # 이 잡이 취소되면 실행 중인 publish.yml 런도 취소한다.
       - name: Cancel publish.yml

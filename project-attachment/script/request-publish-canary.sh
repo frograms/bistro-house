@@ -106,7 +106,8 @@ trap - INT TERM
 # 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
 published=""
 for _ in $(seq 1 5); do
-  published="$(gh run view "$run_id" --log 2>/dev/null | sed -n 's/.*publish-prerelease-result-tag=//p' || true)"
+  # gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
+  published="$(gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true)"
   if [ -n "$published" ]; then
     break
   fi
