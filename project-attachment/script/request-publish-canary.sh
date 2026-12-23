@@ -99,9 +99,15 @@ fi
 # 관찰 전에 런 주소를 출력합니다.
 echo "카나리 배포 워크플로: $run_url"
 
-# 런이 끝날 때까지 봅니다.
-gh run watch "$run_id" --exit-status
+# 런이 끝날 때까지 봅니다. 실패하면 실패 로그를 남기고 끝냅니다.
+watch_status=0
+gh run watch "$run_id" --exit-status || watch_status=$?
 trap - INT TERM
+
+if [ "$watch_status" -ne 0 ]; then
+  gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p'
+  exit "$watch_status"
+fi
 
 # 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
 published=""
