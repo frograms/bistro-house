@@ -108,10 +108,11 @@ fi
 
 # 새 런을 요청하고 이 요청의 런 번호와 주소를 받습니다.
 dispatch_fields="$(
-  gh api --method POST "repos/{owner}/{repo}/actions/workflows/publish-canary.yml/dispatches" \
+  gh api --method POST "repos/{owner}/{repo}/actions/workflows/publish.yml/dispatches" \
     -f ref="$branch" \
-    -f "inputs[package]=${package_name}" \
-    -f "inputs[commit]=${commit}" \
+    -f "inputs[canary]=true" \
+    -f "inputs[canary_package]=${package_name}" \
+    -f "inputs[canary_commit]=${commit}" \
     -F return_run_details=true \
     --jq '"\(.workflow_run_id)\n\(.html_url)"'
 )"

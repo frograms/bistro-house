@@ -2,7 +2,7 @@
 # 푸시는 브랜치로 배포 종류를 정한다. master는 latest, patch/** 는 patch다.
 # 브랜치로 정할 수 없으면 실패한다.
 # workflow_dispatch는 canary가 true일 때 publish-canary 잡만 실행한다. canary, canary_package, canary_commit을 받는다.
-# canary 수동 실행은 publish-canary.yml이 이 워크플로를 호출한다. npm publish는 이 파일에서 실행된다.
+# canary 수동 실행은 이 워크플로를 호출한다. npm publish는 이 파일에서 실행된다.
 # canary_commit이 있으면 그 커밋을, 없으면 브랜치 끝을 배포한다. 버전 이름은 브랜치다.
 # 푸시 흐름: preflight → validate → publish-latest | publish-patch
 # 카나리 흐름: publish-canary
