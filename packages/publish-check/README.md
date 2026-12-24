@@ -1,6 +1,6 @@
 # @watcha-authentic/publish-check
 
-배포 경로 확인용 패키지입니다.
+배포 경로 확인용 패키지입니다. patch 배포를 다시 확인합니다.
 
 릴리즈: [GitHub Releases](https://github.com/frograms/bistro-house/releases?q=publish-check)
 
