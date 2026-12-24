@@ -6,7 +6,7 @@
 # - bash ./project-attachment/script/wait-for-published-packages.sh
 #
 # Input (variables)
-# - WAIT_PUBLISHED_PACKAGES_MAX_ATTEMPTS: 확인 횟수. 기본값 30
+# - WAIT_PUBLISHED_PACKAGES_MAX_ATTEMPTS: 확인 횟수. 기본값 60
 # - WAIT_PUBLISHED_PACKAGES_DELAY_SECONDS: 확인 간격(초). 기본값 5
 #
 # Input
@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-MAX_ATTEMPTS="${WAIT_PUBLISHED_PACKAGES_MAX_ATTEMPTS:-30}"
+MAX_ATTEMPTS="${WAIT_PUBLISHED_PACKAGES_MAX_ATTEMPTS:-60}"
 DELAY_SECONDS="${WAIT_PUBLISHED_PACKAGES_DELAY_SECONDS:-5}"
 
 # lerna tag → npm view용 라벨 (예: @scope/pkg@1.2.3)
