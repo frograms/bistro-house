@@ -1,9 +1,9 @@
 name: "Create package GitHub releases"
-description: "Resolve current-version tag targets from changed packages and create GitHub releases (notes via gh generate-notes)"
+description: "Create GitHub releases for the given package tags (notes via gh generate-notes)"
 
 inputs:
-  changed_packages:
-    description: "줄바꿈으로 구분된 packages 절대경로 (multiline). 예) .../packages/react-motion\\n.../packages/react-slider"
+  tags:
+    description: "줄바꿈으로 구분된 git 태그 (multiline). 예) @scope/pkg@1.0.0\\n@scope/other@2.0.0"
     required: true
 
 runs:
@@ -13,24 +13,18 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        INPUT_TAGS: ${{ inputs.tags }}
       run: |
         set -e
         export GH_TOKEN
 
-        manifest=$(printf '%s\n' '${{ inputs.changed_packages }}' \
-          | bash ./project-attachment/script/target/current-version-info-targets.sh)
-
-        echo "Release manifest:"
-        echo "$manifest" | jq .
-
-        if [ -z "$manifest" ] || [ "$manifest" = "[]" ]; then
+        if [ -z "$INPUT_TAGS" ]; then
           echo "릴리즈 대상이 없습니다."
           exit 0
         fi
 
-        jq -c '.[]' <<< "$manifest" | while read -r entry; do
-          tag=$(echo "$entry" | jq -r '.tag')
-          package_path=$(echo "$entry" | jq -r '.package_path')
+        while IFS= read -r tag; do
+          [ -z "$tag" ] && continue
 
           if git rev-parse "$tag^{commit}" >/dev/null 2>&1; then
             echo "태그 확인: $tag"
@@ -39,8 +33,8 @@ runs:
             exit 1
           fi
 
-          echo "generate-notes로 릴리즈 생성: $tag ($package_path)"
+          echo "generate-notes로 릴리즈 생성: $tag"
           gh release create "$tag" \
             --title "$tag" \
             --generate-notes
-        done
+        done <<< "$INPUT_TAGS"
