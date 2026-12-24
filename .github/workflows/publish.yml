@@ -280,10 +280,30 @@ jobs:
           fi
           git push origin --tags
 
+      - name: Resolve release tags
+        id: release-tags
+        run: |
+          manifest=$(printf '%s\n' '${{ needs.validate.outputs.changed_packages }}' \
+            | bash ./project-attachment/script/target/current-version-info-targets.sh)
+
+          echo "Release manifest:"
+          echo "$manifest" | jq .
+
+          release_tags=""
+          if [ -n "$manifest" ] && [ "$manifest" != "[]" ]; then
+            release_tags=$(jq -r '.[].tag' <<< "$manifest")
+          fi
+
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "$release_tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub releases
         uses: ./.github/actions/create-package-releases-action
         with:
-          changed_packages: ${{ needs.validate.outputs.changed_packages }}
+          tags: ${{ steps.release-tags.outputs.tags }}
 
   publish-patch:
     needs: validate
@@ -317,8 +337,10 @@ jobs:
           git config --global user.email "${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com"
 
       - name: Run patch publish (with build)
+        id: patch-publish
         run: |
           package_path='${{ needs.validate.outputs.changed_packages }}'
+          release_tags=()
           while IFS= read -r package_path; do
             [ -z "$package_path" ] && continue
             package_short=$(basename "$package_path")
@@ -331,7 +353,14 @@ jobs:
             fi
             git tag "$tag"
             echo "🏷️  git tag: $tag"
+            release_tags+=("$tag")
           done <<< "$package_path"
+
+          {
+            echo "tags<<EOF"
+            printf '%s\n' "${release_tags[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Push tags
         run: git push origin --tags
@@ -339,7 +368,8 @@ jobs:
       - name: Create GitHub releases
         uses: ./.github/actions/create-package-releases-action
         with:
-          changed_packages: ${{ needs.validate.outputs.changed_packages }}
+          tags: ${{ steps.patch-publish.outputs.tags }}
+          prerelease: true
 
   publish-canary:
     needs: validate
