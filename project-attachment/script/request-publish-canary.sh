@@ -40,6 +40,35 @@ on_interrupt() {
   exit 0
 }
 
+# 결과가 나올 때까지 명령을 다시 호출합니다.
+# 인자는 명령, 반복 횟수, 대기 초입니다. 횟수 기본값 5, 대기 기본값 2.
+retry() {
+  local command_name="$1"
+  local count="${2:-5}"
+  local delay="${3:-2}"
+  local output=""
+  local i
+  for i in $(seq 1 "$count"); do
+    output="$("$command_name")"
+    if [ -n "$output" ]; then
+      printf '%s\n' "$output"
+      return 0
+    fi
+    sleep "$delay"
+  done
+}
+
+# 실패 로그에서 잡, 스텝, 타임스탬프를 뺀 메시지를 읽습니다.
+read_failed_log() {
+  gh run view "$run_id" --log-failed | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* //p' || true
+}
+
+# 성공 로그에서 배포 태그를 읽습니다.
+# gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
+read_published_tags() {
+  gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true
+}
+
 trap 'on_interrupt' INT TERM
 
 if [ -z "$package_name" ]; then
@@ -79,10 +108,11 @@ fi
 
 # 새 런을 요청하고 이 요청의 런 번호와 주소를 받습니다.
 dispatch_fields="$(
-  gh api --method POST "repos/{owner}/{repo}/actions/workflows/publish-canary.yml/dispatches" \
+  gh api --method POST "repos/{owner}/{repo}/actions/workflows/publish.yml/dispatches" \
     -f ref="$branch" \
-    -f "inputs[package]=${package_name}" \
-    -f "inputs[commit]=${commit}" \
+    -f "inputs[canary]=true" \
+    -f "inputs[canary_package]=${package_name}" \
+    -f "inputs[canary_commit]=${commit}" \
     -F return_run_details=true \
     --jq '"\(.workflow_run_id)\n\(.html_url)"'
 )"
@@ -99,20 +129,21 @@ fi
 # 관찰 전에 런 주소를 출력합니다.
 echo "카나리 배포 워크플로: $run_url"
 
-# 런이 끝날 때까지 봅니다.
-gh run watch "$run_id" --exit-status
+# 런이 끝날 때까지 봅니다. 실패하면 실패 로그를 남기고 끝냅니다.
+watch_status=0
+gh run watch "$run_id" --exit-status || watch_status=$?
 trap - INT TERM
 
-# 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
-published=""
-for _ in $(seq 1 5); do
-  # gh 로그는 잡, 스텝, 타임스탬프 다음에 메시지가 옵니다. 메시지가 마커로 시작하는 줄만 읽습니다.
-  published="$(gh run view "$run_id" --log 2>/dev/null | sed -n $'s/^[^\t]*\t[^\t]*\t[^ ]* publish-prerelease-result-tag=//p' || true)"
-  if [ -n "$published" ]; then
-    break
+if [ "$watch_status" -ne 0 ]; then
+  failed_log="$(retry read_failed_log)"
+  if [ -n "$failed_log" ]; then
+    printf '%s\n' "$failed_log"
   fi
-  sleep 2
-done
+  exit "$watch_status"
+fi
+
+# 성공 로그에서 배포된 태그마다 한 줄씩 읽습니다.
+published="$(retry read_published_tags)"
 
 if [ -z "$published" ]; then
   echo "❌ 배포 버전을 로그에서 찾지 못했습니다." >&2

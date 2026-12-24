@@ -1,16 +1,15 @@
 # master·patch/** push 시 preflight에서 잡힌 변경 패키지를 검증한 뒤 npm에 배포한다.
 # 푸시는 브랜치로 배포 종류를 정한다. master는 latest, patch/** 는 patch다.
 # 브랜치로 정할 수 없으면 실패한다.
-# workflow_dispatch는 canary가 true일 때 publish-canary 잡만 실행한다. canary, canary_package, canary_commit을 받는다.
-# canary 수동 실행은 publish-canary.yml이 이 워크플로를 호출한다. npm publish는 이 파일에서 실행된다.
+# workflow_dispatch는 canary가 true일 때 카나리 배포를 실행한다. canary, canary_package, canary_commit을 받는다.
+# canary 수동 실행은 이 워크플로를 호출한다. npm publish는 이 파일에서 실행된다.
 # canary_commit이 있으면 그 커밋을, 없으면 브랜치 끝을 배포한다. 버전 이름은 브랜치다.
 # 푸시 흐름: preflight → validate → publish-latest | publish-patch
-# 카나리 흐름: publish-canary
+# 카나리 흐름: preflight → validate → publish-canary
 #
-# preflight — publish_type (latest | patch | none), changed_packages, publish_scope
+# preflight — publish_type (latest | patch | canary | none), changed_packages, publish_scope
 # validate  — changed_packages → validate-targets.sh
-# publish-latest | publish-patch — needs validate, publish_type에 따라 latest(Lerna+Release), patch
-# publish-canary — 대상 결정, validate, npm publish. 인증은 npm OIDC다.
+# publish-latest | publish-patch | publish-canary — needs validate, publish_type에 따라 latest(Lerna+Release), patch, canary
 name: Publish Packages
 
 on:
@@ -21,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       canary:
-        description: 카나리 배포입니다. true일 때만 publish-canary 잡이 실행됩니다.
+        description: 카나리 배포입니다. true일 때만 카나리 배포가 실행됩니다.
         required: true
         type: boolean
       canary_package:
@@ -41,7 +40,7 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.canary == true)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,6 +54,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Checkout commit on branch (canary)
+        if: github.event_name == 'workflow_dispatch' && inputs.canary_commit != ''
+        uses: ./.github/actions/git/checkout-commit-on-branch
+        with:
+          commit: ${{ inputs.canary_commit }}
+          branch: ${{ github.ref_name }}
+          checkout-paths: packages,apps,package.json,pnpm-lock.yaml,pnpm-workspace.yaml
+
       - name: Setup Environment
         uses: ./.github/actions/setup-action
         with:
@@ -63,15 +70,20 @@ jobs:
       - name: Resolve publish type
         id: publish-type
         run: |
-          # 브랜치로 배포 종류를 정한다.
-          case "$GITHUB_REF" in
-            refs/heads/master) publish_type=latest ;;
-            refs/heads/patch/*) publish_type=patch ;;
-            *)
-              echo "❌ 브랜치 기준으로 배포 종류를 정할 수 없습니다: $GITHUB_REF" >&2
-              exit 1
-              ;;
-          esac
+          # 수동 실행은 카나리로 정한다.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            publish_type=canary
+          else
+            # 브랜치로 배포 종류를 정한다.
+            case "$GITHUB_REF" in
+              refs/heads/master) publish_type=latest ;;
+              refs/heads/patch/*) publish_type=patch ;;
+              *)
+                echo "❌ 브랜치 기준으로 배포 종류를 정할 수 없습니다: $GITHUB_REF" >&2
+                exit 1
+                ;;
+            esac
+          fi
 
           # export publish_type
           echo "publish_type=$publish_type" >> "$GITHUB_OUTPUT"
@@ -80,6 +92,8 @@ jobs:
         id: preflight
         env:
           PUBLISH_TYPE: ${{ steps.publish-type.outputs.publish_type }}
+          INPUT_CANARY_PACKAGE: ${{ inputs.canary_package }}
+          INPUT_CANARY_COMMIT: ${{ inputs.canary_commit }}
         run: |
           publish_type="$PUBLISH_TYPE"
           package_path=""
@@ -91,6 +105,31 @@ jobs:
               ;;
             patch)
               package_path=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh)
+              ;;
+            canary)
+              # 카나리로 입력한 패키지를 배포 대상으로 쓴다.
+              if [ -n "${INPUT_CANARY_PACKAGE:-}" ]; then
+                source ./project-attachment/script/prerelease-utils.sh
+                package_paths=()
+                
+                # 쉼표로 나눈 이름마다 경로를 구한다.
+                IFS=',' read -ra package_names <<< "$INPUT_CANARY_PACKAGE"
+                for raw_package_name in "${package_names[@]}"; do
+                  read -r package_name <<< "$raw_package_name"
+                  [ -z "$package_name" ] && continue
+                  resolve_package "$GITHUB_WORKSPACE" "$package_name" || exit $?
+                  package_paths+=("$(cd "$package_dir" && pwd)")
+                done
+                if [ ${#package_paths[@]} -eq 0 ]; then
+                  echo "❌ 패키지 이름이 없습니다." >&2
+                  exit 1
+                fi
+
+                package_path=$(printf '%s\n' "${package_paths[@]}")
+              # 입력이 없으면 변경된 패키지를 구한다.
+              else
+                package_path=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh "${INPUT_CANARY_COMMIT:-}")
+              fi
               ;;
             *)
               echo "❌ 지원하지 않는 publish_type: $publish_type" >&2
@@ -139,6 +178,14 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+
+      - name: Checkout commit on branch (canary)
+        if: github.event_name == 'workflow_dispatch' && inputs.canary_commit != ''
+        uses: ./.github/actions/git/checkout-commit-on-branch
+        with:
+          commit: ${{ inputs.canary_commit }}
+          branch: ${{ github.ref_name }}
+          checkout-paths: packages,apps,package.json,pnpm-lock.yaml,pnpm-workspace.yaml
 
       - name: Setup Environment
         uses: ./.github/actions/setup-action
@@ -295,7 +342,8 @@ jobs:
           changed_packages: ${{ needs.validate.outputs.changed_packages }}
 
   publish-canary:
-    if: github.event_name == 'workflow_dispatch' && inputs.canary == true
+    needs: validate
+    if: success() && needs.validate.outputs.publish_type == 'canary'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -307,8 +355,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Checkout commit on branch
-        if: inputs.canary_commit != ''
+      - name: Checkout commit on branch (canary)
+        if: github.event_name == 'workflow_dispatch' && inputs.canary_commit != ''
         uses: ./.github/actions/git/checkout-commit-on-branch
         with:
           commit: ${{ inputs.canary_commit }}
@@ -317,67 +365,12 @@ jobs:
 
       - name: Setup Environment
         uses: ./.github/actions/setup-action
-        with:
-          enable-turbo-cache: false
-
-      - name: Resolve canary targets
-        id: targets
-        env:
-          INPUT_CANARY_PACKAGE: ${{ inputs.canary_package }}
-          INPUT_CANARY_COMMIT: ${{ inputs.canary_commit }}
-        run: |
-          package_path=""
-
-          # 카나리로 입력한 패키지를 배포 대상으로 쓴다.
-          if [ -n "${INPUT_CANARY_PACKAGE:-}" ]; then
-            source ./project-attachment/script/prerelease-utils.sh
-            package_paths=()
-            # 쉼표로 나눈 이름마다 경로를 구한다.
-            IFS=',' read -ra package_names <<< "$INPUT_CANARY_PACKAGE"
-            for raw_package_name in "${package_names[@]}"; do
-              read -r package_name <<< "$raw_package_name"
-              [ -z "$package_name" ] && continue
-              resolve_package "$GITHUB_WORKSPACE" "$package_name" || exit $?
-              package_paths+=("$(cd "$package_dir" && pwd)")
-            done
-            if [ ${#package_paths[@]} -eq 0 ]; then
-              echo "❌ 패키지 이름이 없습니다." >&2
-              exit 1
-            fi
-            package_path=$(printf '%s\n' "${package_paths[@]}")
-          # 입력이 없으면 변경된 패키지를 구한다.
-          else
-            package_path=$(bash ./project-attachment/script/get-changed-targets-by-commit.sh "${INPUT_CANARY_COMMIT:-}")
-          fi
-
-          if [ -z "$package_path" ]; then
-            echo "배포 대상 패키지가 없습니다."
-            echo "has_targets=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "변경 패키지:"
-          echo "$package_path"
-          echo "has_targets=true" >> "$GITHUB_OUTPUT"
-          # export package_path
-          {
-            echo "package_path<<EOF"
-            echo "$package_path"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Validate changed packages
-        if: steps.targets.outputs.has_targets == 'true'
-        run: |
-          printf '%s\n' '${{ steps.targets.outputs.package_path }}' \
-            | bash ./project-attachment/script/target/validate-targets.sh
 
       - name: Run canary publish
-        if: steps.targets.outputs.has_targets == 'true'
         env:
           REF_NAME: ${{ github.ref_name }}
         run: |
-          package_path='${{ steps.targets.outputs.package_path }}'
+          package_path='${{ needs.validate.outputs.changed_packages }}'
           while IFS= read -r package_path; do
             [ -z "$package_path" ] && continue
             package_short=$(basename "$package_path")
