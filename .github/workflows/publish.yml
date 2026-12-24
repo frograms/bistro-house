@@ -369,6 +369,7 @@ jobs:
         uses: ./.github/actions/create-package-releases-action
         with:
           tags: ${{ steps.patch-publish.outputs.tags }}
+          prerelease: true
 
   publish-canary:
     needs: validate

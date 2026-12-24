@@ -5,6 +5,10 @@ inputs:
   tags:
     description: "줄바꿈으로 구분된 git 태그 (multiline). 예) @scope/pkg@1.0.0\\n@scope/other@2.0.0"
     required: true
+  prerelease:
+    description: "true면 GitHub Release를 Pre-release로 만듭니다."
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -14,6 +18,7 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         INPUT_TAGS: ${{ inputs.tags }}
+        INPUT_PRERELEASE: ${{ inputs.prerelease }}
       run: |
         set -e
         export GH_TOKEN
@@ -33,8 +38,11 @@ runs:
             exit 1
           fi
 
+          release_args=(--title "$tag" --generate-notes)
+          if [ "$INPUT_PRERELEASE" = "true" ]; then
+            release_args+=(--prerelease)
+          fi
+
           echo "generate-notes로 릴리즈 생성: $tag"
-          gh release create "$tag" \
-            --title "$tag" \
-            --generate-notes
+          gh release create "$tag" "${release_args[@]}"
         done <<< "$INPUT_TAGS"
