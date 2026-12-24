@@ -20,6 +20,7 @@ Watcha 웹 개발에서 사용하는 `@watcha-authentic/*` npm 패키지 모노�
 | [@watcha-authentic/react-isomorphic-layout-effect](packages/react-isomorphic-layout-effect) | 브라우저에서는 useLayoutEffect, 서버에서는 useEffect를 쓰는 훅                             |
 | [@watcha-authentic/react-theme-context](packages/react-theme-context)                       | 테마 변경을 컨텍스트로 관리할 수 있는 컨텍스트                                             |
 | [@watcha-authentic/web-observability](packages/web-observability)                           | 브라우저·SSR 서버의 오류·로그·Web Vitals·트레이스를 OpenTelemetry 로 보내는 Sentry 형 모듈 |
+| [@watcha-authentic/publish-check](packages/publish-check)                                   | 배포 경로 확인용 패키지                                                                    |
 
 설치·사용법·API는 **각 패키지 README**를 참고하세요.
 
