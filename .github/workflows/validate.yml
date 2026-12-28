@@ -1,18 +1,21 @@
-# pull_request 에 변경점이 있을때(푸쉬 등) 마다 워크스페이스를 validate 합니다.
+# pull_request 와 master 푸시마다 워크스페이스를 validate 합니다.
 #
 # on: pull_request — opened, synchronize, reopened
-# job validate-pr — setup-action 후 루트 pnpm validate
-name: Validate PR
+# on: push — master
+# job validate — setup-action 후 루트 pnpm validate
+name: Validate
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches: [master]
 
 permissions:
   id-token: write
 
 jobs:
-  validate-pr:
+  validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
