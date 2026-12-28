@@ -27,7 +27,7 @@ bistro-house/
 ├── apps/playground/         # 통합 확인
 ├── .agents/skills/          # 에이전트 작업 절차 (가이드 짝)
 ├── project-attachment/script/   # CI·배포 스크립트
-└── .github/workflows/       # validate-pr, publish
+└── .github/workflows/       # validate, publish
 ```
 
 ## 스크립트
@@ -47,7 +47,7 @@ bistro-house/
 
 | 워크플로                                                      | 트리거            | 역할                                       |
 | ------------------------------------------------------------- | ----------------- | ------------------------------------------ |
-| [validate-pr.yml](../.github/workflows/validate-pr.yml)       | PR                | 전체 워크스페이스 `pnpm validate`          |
+| [validate.yml](../.github/workflows/validate.yml)             | PR, `master` push | 전체 워크스페이스 `pnpm validate`          |
 | [publish.yml](../.github/workflows/publish.yml)               | `master` push     | 변경 패키지 validate → latest 배포         |
 | [publish.yml](../.github/workflows/publish.yml)               | `patch/**` push   | 변경 패키지 validate → patch dist-tag 배포 |
 | [publish.yml](../.github/workflows/publish.yml)               | workflow_dispatch | canary(필수), canary_package, canary_commit. npm publish는 이 파일 |

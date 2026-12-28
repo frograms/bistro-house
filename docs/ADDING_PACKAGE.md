@@ -38,7 +38,7 @@ flowchart LR
 | 2    | Notion에 따라 **Trusted Publisher** 등록 | `publish.yml`로 CI publish 가능                                             |
 | 3    | `pnpm add-package ...`                   | `packages/<name>/` 스캐폴드 생성                                            |
 | 4    | 구현 · README · 루트 목록 · 로컬 검증    | `pnpm validate --filter=@watcha-authentic/<name>` 성공 · 루트 Packages 반영 |
-| 5    | PR → `master`                            | `validate-pr` 통과 후 Lerna-Lite 정식 배포                                  |
+| 5    | PR → `master`                            | `validate` 통과 후 Lerna-Lite 정식 배포                                     |
 
 카나리로 tarball·설치를 먼저 검증할 때는 **1번 이후·5번 이전**에 `pnpm publish:canary <name>`으로 현재 브랜치의 카나리 배포를 실행할 수 있습니다. 브랜치는 원격에 푸시되어 있어야 하고, Trusted Publisher는 `publish.yml`입니다.
 
@@ -223,7 +223,7 @@ pnpm build --filter=@watcha-authentic/<name>
 
 ## 5. PR · CI · 정식 배포
 
-1. PR 생성 → [validate-pr.yml](../.github/workflows/validate-pr.yml)에서 `pnpm validate` (모노레포 전체)
+1. PR 생성 → [validate.yml](../.github/workflows/validate.yml)에서 `pnpm validate` (모노레포 전체)
 2. 리뷰 후 `master` merge (**2번 OIDC 완료 필수**)
 3. [publish.yml](../.github/workflows/publish.yml) `publish-latest` job: validate → build → `lerna publish` (conventional commits, independent versioning)
 
