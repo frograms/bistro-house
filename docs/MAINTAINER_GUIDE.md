@@ -45,12 +45,12 @@ bistro-house/
 
 ## CI
 
-| 워크플로                                                      | 트리거            | 역할                                       |
-| ------------------------------------------------------------- | ----------------- | ------------------------------------------ |
-| [validate.yml](../.github/workflows/validate.yml)             | PR, `master` push | 전체 워크스페이스 `pnpm validate`          |
-| [publish.yml](../.github/workflows/publish.yml)               | `master` push     | 변경 패키지 validate → latest 배포         |
-| [publish.yml](../.github/workflows/publish.yml)               | `patch/**` push   | 변경 패키지 validate → patch dist-tag 배포 |
-| [publish.yml](../.github/workflows/publish.yml)               | workflow_dispatch | canary(필수), canary_package, canary_commit. npm publish는 이 파일 |
+| 워크플로                                          | 트리거            | 역할                                                               |
+| ------------------------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| [validate.yml](../.github/workflows/validate.yml) | PR, `master` push | 전체 워크스페이스 `pnpm validate`                                  |
+| [publish.yml](../.github/workflows/publish.yml)   | `master` push     | 변경 패키지 validate → latest 배포                                 |
+| [publish.yml](../.github/workflows/publish.yml)   | `patch/**` push   | 변경 패키지 validate → patch dist-tag 배포                         |
+| [publish.yml](../.github/workflows/publish.yml)   | workflow_dispatch | canary(필수), canary_package, canary_commit. npm publish는 이 파일 |
 
 ## 에이전트 스킬 (`.agents/skills/`)
 
@@ -104,9 +104,9 @@ pnpm publish:canary react-slider
 
 - 절차: [Notion — bistro-house npm registry](https://www.notion.so/watcha/bistro-house-npm-registry-2f1a2845fc0f80c7a4c9c2c2b7907d1d)
 
-| 경로                    | 용도                                    | 필요한 설정                                                                                 |
-| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `npm login`             | 로컬 `prepare-package`                  | `@watcha-authentic` org publish 권한 계정                                                   |
+| 경로                    | 용도                                    | 필요한 설정                                                           |
+| ----------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| `npm login`             | 로컬 `prepare-package`                  | `@watcha-authentic` org publish 권한 계정                             |
 | OIDC Trusted Publishing | GitHub Actions latest/patch/canary 배포 | 패키지별 Trusted Publisher(`publish.yml`), workflow `id-token: write` |
 
 ## 패키지 추가·개발 체크
