@@ -237,4 +237,4 @@ npm pack --dry-run --pack-destination /tmp   # (패키지 디렉터리에서) ta
 - 번들에 넣으면 안 되는 패키지(React, eslint 플러그인 등)가 **dist 본문에 섞이지 않았는지**
 - `exports["."]` entry 외 **불필요한 dist 파일**이 없는지
 
-현재 CI는 `validate`(build 통과)까지만 있고, **dist import ↔ `package.json` 종속성 정합성을 자동 검사하는 파이프라인은 없습니다.** 향후 스크립트 또는 CI job으로 추가하는 것을 권장합니다. 추적: [#22](https://github.com/frograms/bistro-house/issues/22).
+현재 CI는 `validate-workspace`(build 통과)까지만 있고, **dist import ↔ `package.json` 종속성 정합성을 자동 검사하는 파이프라인은 없습니다.** 향후 스크립트 또는 CI job으로 추가하는 것을 권장합니다. 추적: [#22](https://github.com/frograms/bistro-house/issues/22).

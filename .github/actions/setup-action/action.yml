@@ -40,10 +40,9 @@ runs:
       id: cache-pnpm-store
       with:
         path: ${{ steps.get-store-path.outputs.STORE_PATH }}
-        key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
         restore-keys: |
-          pnpm-store-
-          pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          pnpm-store-${{ runner.os }}-
 
     - name: Setup Turbo cache
       if: inputs.enable-turbo-cache == 'true'
@@ -51,10 +50,10 @@ runs:
       id: cache-turbo
       with:
         path: .turbo
-        key: turbo-${{ runner.os }}-${{ hashFiles('turbo.json', 'pnpm-lock.yaml') }}
+        key: turbo-${{ runner.os }}-${{ hashFiles('turbo.json', '**/pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
         restore-keys: |
+          turbo-${{ runner.os }}-${{ hashFiles('turbo.json', '**/pnpm-lock.yaml') }}-
           turbo-${{ runner.os }}-
-          turbo-
 
     - name: Install dependencies
       shell: bash

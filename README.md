@@ -51,7 +51,7 @@ pnpm dev              # playground. 워크스페이스 패키지 소스를 바�
 pnpm validate         # test · lint · build · typecheck
 ```
 
-PR은 [validate-pr.yml](.github/workflows/validate-pr.yml)으로 전체 워크스페이스를 검증합니다.
+PR과 `master` push는 [validate.yml](.github/workflows/validate.yml)으로 전체 워크스페이스를 검증합니다.
 
 ## Maintainers
 
