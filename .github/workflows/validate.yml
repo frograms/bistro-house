@@ -2,7 +2,7 @@
 #
 # on: pull_request — opened, synchronize, reopened
 # on: push — master
-# job validate — setup-action 후 루트 pnpm validate
+# job validate-workspace — setup-action 후 루트 pnpm validate
 name: Validate
 
 on:
@@ -15,7 +15,7 @@ permissions:
   id-token: write
 
 jobs:
-  validate:
+  validate-workspace:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
