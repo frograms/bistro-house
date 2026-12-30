@@ -18,6 +18,32 @@ import { recordExceptionOnActiveSpan } from "./server-span.ts";
 
 type Level = keyof Logger;
 
+const SEVERITY: Record<Level, number> = {
+  debug: 0,
+  error: 3,
+  info: 1,
+  warn: 2,
+};
+
+/**
+ * 같은 요청에서 이미 남긴 예외 객체인지 확인하고, 아니면 남긴 것으로 표시한다.
+ * 더 높은 레벨로 다시 오면(warn 뒤 error) 실패가 묻히지 않게 남긴다.
+ * 프로세스 전역으로 막으면 여러 요청이 공유하는 오류 객체가 첫 요청에만 남으므로 요청 단위로만 막는다.
+ * 샘플링·필터 전에 표시한다. 뒤에 표시하면 샘플링에서 빠진 오류를 다시 추첨해 sampleRate 보다 많이 남는다.
+ */
+function checkAlreadyLogged(level: Level, error: unknown) {
+  const loggedErrors = getRequestStore()?.loggedErrors;
+  if (!loggedErrors || typeof error !== "object" || error === null) {
+    return false;
+  }
+  const previous = loggedErrors.get(error);
+  if (previous && SEVERITY[previous] >= SEVERITY[level]) {
+    return true;
+  }
+  loggedErrors.set(error, level);
+  return false;
+}
+
 /** trace_id·span_id 를 포함한 구조화 JSON 한 줄을 stdout 으로 쓴다(수집은 컨테이너 로그 수집기가 맡는다) */
 export function writeJsonLog(
   level: Level,
@@ -46,6 +72,7 @@ export function writeJsonLog(
  * 스팬은 건드리지 않는다 — 앱이 처리하고 정상 응답한 오류로 서버 스팬이 ERROR 가 되지 않게 한다(OTel semconv Recording errors).
  * 처리 안 된 예외·거절(`asException`)만 활성 스팬에 `recordException` + 상태 ERROR 로 남긴다.
  * `sessionContext` 안이면 `session.id`·`user.id` 를 붙인다(예외는 `beforeSend` 전에 붙인다).
+ * 앱이 남기는 예외는 요청마다 같은 객체를 한 번만 남긴다. 처리 안 된 예외·거절은 항상 남긴다.
  * `init` 전에도 동작한다(설정이 없으면 기본값).
  */
 export function writeServerLog(
@@ -65,6 +92,9 @@ export function writeServerLog(
   // 처리 안 된 예외·거절은 이유가 문자열이어도 예외로 남긴다
   if (!asException && typeof messageOrError === "string") {
     writeJsonLog(level, "app", messageOrError, attributes);
+    return;
+  }
+  if (!asException && checkAlreadyLogged(level, messageOrError)) {
     return;
   }
   if (Math.random() >= (config?.sampleRate ?? 1)) {
