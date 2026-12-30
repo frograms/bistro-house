@@ -3,12 +3,21 @@ import { randomBytes } from "node:crypto";
 
 import { trace } from "@opentelemetry/api";
 
-import type { Attributes, User } from "../../type/observability-types.ts";
+import type {
+  Attributes,
+  Logger,
+  User,
+} from "../../type/observability-types.ts";
 import { readSessionCookie, SESSION_COOKIE } from "../../util/session-utils.ts";
 import { getServerConfig } from "./server-config.ts";
 
 /** 요청 하나 동안 로그에 붙일 값. `setUser` 가 바꾸므로 객체를 그대로 공유한다 */
-export type RequestStore = { sessionId: string; user: User | undefined };
+export type RequestStore = {
+  /** 이 요청에서 이미 남긴 예외 객체와 그 레벨 */
+  loggedErrors: WeakMap<object, keyof Logger>;
+  sessionId: string;
+  user: User | undefined;
+};
 
 // 통합 진입점(.)과 /server 가 서로 다른 번들 청크로 로드돼도 같은 저장소를 보도록 전역에 둔다
 const STORAGE_KEY = Symbol.for(
@@ -79,6 +88,9 @@ export function sessionContext<
       );
     }
     trace.getActiveSpan()?.setAttribute("session.id", sessionId);
-    storage().run({ sessionId, user: undefined }, next);
+    storage().run(
+      { loggedErrors: new WeakMap(), sessionId, user: undefined },
+      next
+    );
   };
 }

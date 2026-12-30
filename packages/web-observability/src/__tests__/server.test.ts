@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as O11y from "../node-index.ts";
 import { setServerConfig } from "../script/module/server/server-config.ts";
 import { sessionContext } from "../script/module/server/server-context.ts";
-import { jsonAccessLog } from "../script/module/server/server-log.ts";
+import {
+  jsonAccessLog,
+  writeServerLog,
+} from "../script/module/server/server-log.ts";
 import {
   createPathMatcher,
   routePathFromMatches,
@@ -308,6 +311,58 @@ describe("sessionContext", () => {
       }),
     ]);
     expect(lines[0]).not.toHaveProperty(["user.id"]);
+  });
+
+  it("한 요청에서 같은 오류 객체는 처음 한 번만 남긴다", async () => {
+    const lines = captureStdout();
+    const error = new Error("api failed");
+    fakeSessionExchange().handle(() => {
+      O11y.logger.error(error, { status: 500 });
+      void Promise.resolve().then(() => {
+        O11y.logger.error(error);
+        O11y.logger.warn(error);
+        O11y.logger.error(new Error("api failed"));
+      });
+    });
+    await Promise.resolve();
+
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ level: "error", status: 500 });
+  });
+
+  it("같은 오류가 더 높은 레벨로 다시 오면 남긴다", () => {
+    const lines = captureStdout();
+    const error = new Error("escalated");
+    fakeSessionExchange().handle(() => {
+      O11y.logger.warn(error);
+      O11y.logger.error(error);
+    });
+
+    expect(lines).toEqual([
+      expect.objectContaining({ level: "warn" }),
+      expect.objectContaining({ level: "error" }),
+    ]);
+  });
+
+  it("다른 요청이거나 요청 밖이면 같은 오류 객체도 남긴다", () => {
+    const lines = captureStdout();
+    const shared = new Error("shared");
+    fakeSessionExchange().handle(() => O11y.logger.error(shared));
+    fakeSessionExchange().handle(() => O11y.logger.error(shared));
+    O11y.logger.error(shared);
+
+    expect(lines).toHaveLength(3);
+  });
+
+  it("앱이 남긴 오류도 처리 안 된 예외가 되면 다시 남긴다", () => {
+    const lines = captureStdout();
+    const error = new Error("fatal");
+    fakeSessionExchange().handle(() => {
+      O11y.logger.error(error);
+      writeServerLog("error", error, {}, true);
+    });
+
+    expect(lines).toHaveLength(2);
   });
 
   it("형식이 맞는 쿠키가 있으면 그 값을 쓰고 쿠키를 다시 내리지 않는다", () => {
