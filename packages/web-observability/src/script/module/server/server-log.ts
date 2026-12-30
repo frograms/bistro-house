@@ -29,6 +29,7 @@ const SEVERITY: Record<Level, number> = {
  * 같은 요청에서 이미 남긴 예외 객체인지 확인하고, 아니면 남긴 것으로 표시한다.
  * 더 높은 레벨로 다시 오면(warn 뒤 error) 실패가 묻히지 않게 남긴다.
  * 프로세스 전역으로 막으면 여러 요청이 공유하는 오류 객체가 첫 요청에만 남으므로 요청 단위로만 막는다.
+ * 샘플링·필터 전에 표시한다. 뒤에 표시하면 샘플링에서 빠진 오류를 다시 추첨해 sampleRate 보다 많이 남는다.
  */
 function checkAlreadyLogged(level: Level, error: unknown) {
   const loggedErrors = getRequestStore()?.loggedErrors;
